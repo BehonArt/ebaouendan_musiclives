@@ -1,7 +1,7 @@
 # The release zip: Elite Beat Ouendan: Music LIVES, the three games, the
 # launcher and Customs Studio, for players who bring their own cartridge dumps.
 #
-#   tools\make_release.ps1 [-Version 1.3.1] [-NoBuild] [-KeepRelease] [-HeaderArt FILE]
+#   tools\make_release.ps1 [-Version 1.3.2] [-NoBuild] [-KeepRelease] [-HeaderArt FILE]
 #                           [-Toolkit "F:\...\rom_hacking\tools"] [-SkipStudioBuild]
 #
 # Builds the three games in release mode (cmake/eba.cmake's EBA_RELEASE: no
@@ -25,7 +25,7 @@
 # in build\dist_test_keep\ if the script stops on an error).
 # Afterwards the build trees are put back in development mode (only the port's
 # own sources rebuild), unless -KeepRelease. -NoBuild packages what is built.
-param([string]$Version = "1.3.1", [switch]$NoBuild, [switch]$KeepRelease, [string]$HeaderArt = "",
+param([string]$Version = "1.3.2", [switch]$NoBuild, [switch]$KeepRelease, [string]$HeaderArt = "",
       [string]$Toolkit = "F:\dxvk_remix\Claude\EBAHD Old\rom_hacking\tools", [switch]$SkipStudioBuild)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -90,7 +90,10 @@ if ($LASTEXITCODE -ge 8) { throw "robocopy failed on the Studio" }
 $global:LASTEXITCODE = 0
 $ini = "# Customs Studio: the shipped toolkit and the games, relative to this folder`r`n[paths]`r`ntoolkit = ..\toolkit\rom_hacking\tools`r`nrecomp = ..`r`ndeploy = 1`r`n"
 [IO.File]::WriteAllText((Join-Path $stage "Customs Studio\studio.ini"), $ini)   # no BOM
-py -3.13 (Join-Path $Toolkit "make_release.py") --out (Join-Path $stage "toolkit")
+# Python 3.13 when installed (the Studio is built with it), else the newest (2026-12-07: 3.13 was
+# removed and the release stopped here without a message)
+$pyver = "-3.13"; cmd /c "py -3.13 -c pass >nul 2>&1"; if ($LASTEXITCODE -ne 0) { $pyver = "-3" }; $global:LASTEXITCODE = 0
+py $pyver (Join-Path $Toolkit "make_release.py") --out (Join-Path $stage "toolkit")
 if ($LASTEXITCODE -ne 0) { throw "the toolkit's release verifier failed: nothing packaged" }
 Copy-Item (Join-Path $root "docs\THIRD_PARTY.txt") $stage
 $lic = Join-Path $stage "licenses"

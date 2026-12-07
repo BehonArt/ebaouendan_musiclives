@@ -6,6 +6,13 @@
 param([string]$Toolkit = "F:\dxvk_remix\Claude\EBAHD Old\rom_hacking\tools", [string]$DistDir = "dist")
 $ErrorActionPreference = "Continue"
 $here = $PSScriptRoot
+# PyInstaller with its launcher built from source (build\pyinstaller: tools\build_pyinstaller.ps1),
+# when there: the stock launcher is flagged by some antivirus engines (VirusTotal, Nov 2026)
+$pyi = Join-Path (Split-Path $here -Parent) "build\pyinstaller"
+if (Test-Path (Join-Path $pyi "PyInstaller\bootloader\Windows-64bit-intel\run.exe")) {
+    $env:PYTHONPATH = $pyi
+    "PyInstaller from $pyi (launcher built from source)"
+}
 py -3.13 -W ignore (Join-Path $here "make_deps.py") $Toolkit
 Push-Location $here
 try {

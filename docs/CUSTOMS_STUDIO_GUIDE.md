@@ -144,10 +144,15 @@ the beat** along with it. It builds the ROM and opens the new chart with your so
 - **First note at** is where in your song the first note should land. If that's sooner than the
   stage's intro needs (its title card and countdown), your song simply starts a little later, so
   the intro still plays at its normal speed.
-- **Ouendan 2's finale (OS15A, OS15B)** opens with a long scripted scene before the first note.
-  The **finale note1@** box beside the song's audio is how many seconds into your song the
-  first note should hit: the stage's opening plays until then and fades out under your intro.
-  Left empty, it uses your *First note at*.
+- **The finales (Elite Beat Agents SS15A/SS15B, Ouendan 2 OS15A/OS15B)** open with a long
+  scripted scene before the first note. The **finale note1@** box beside the song's audio is how
+  many seconds into your song the first note should hit: the stage's opening plays until your
+  song comes in, so that moment lands on note 1. Left empty, it uses the *First note at* you gave
+  New song for that song; osu! and guitar-game imports keep their own timing.
+- **The ending.** After the last section, the Section Editor outlines the stage's ending up to
+  its fade to white, at that stage's own length, with its shots marked. It tells you whether your
+  song ends at the fade, before it (the ending finishes in silence) or after it (the last shot
+  holds until your song ends). Move the last section, or trim or extend your song, to match.
 
 ## 4. Editing notes (Note Editor)
 

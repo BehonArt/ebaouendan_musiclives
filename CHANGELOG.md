@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.3.2
+
+Customs Studio fixes for charters: stages play their whole ending, finales line up with your song, and guitar-game conversions on a finale chart the whole song. The games themselves are unchanged. If you have 1.3.x, update: your saves, settings, customs and charts are kept.
+
+### New in Customs Studio
+- **The Section Editor shows each stage's ending** (1.3.0 and 1.3.1 left out the file it reads, so it never appeared): an outline from the last section to the fade to white, with the ending's shots marked, in that stage's own length (read from your game, all three games). It says whether your song ends at the fade, before it (the ending finishes in silence) or after it (the last shot holds until your song ends).
+
+### Fixed
+- **Customs cut their stage's ending short.** Builds ended the stage when the original song's audio ran out, but most stages (79 of 106) keep their ending going for 1-21 s after that, until the fade to white. Every build, in all three games and from every editor and import, now plays the whole ending.
+- **Finale customs didn't line up with your song** (Elite Beat Agents' and Ouendan 2's last stages, after their long scripted opening). One rule now covers both games and every way of making a custom: the stage plays its own opening until your song comes in, so the note in your song lands on note 1. **finale note1@** (how far into your song note 1 is) now works for Elite Beat Agents too, *First note at* in New song sets it, and osu! and MIDI imports keep their own timing, with the stage's opening instead of silence before the song.
+- **Guitar-game (MIDI) conversions on a finale skipped the first two minutes of the song**: the chart started as far into the song as the stage's scripted opening is long, so the song played under the opening with no notes. They now chart from the song's first note, with the stage's opening before its intro.
+- **Guitar-game conversions keep the song playing through the stage's ending** instead of fading it out 10 s after the last note.
+- **Guitar-game conversions whose first note came before the countdown ended started late after Build+Test**, as osu! ones did: the editors now use the song the import lined up.
+- **Customs Studio is now built with a launcher compiled from source**, which one antivirus engine (Zillya) had flagged as a false positive in the prebuilt one. Two others (Bkav, Skyhigh) still flag it and have been sent false-positive reports.
+
 ## v1.3.1
 
 A Recomp Achievements fix. If you have 1.3.0, update: your saves, settings, customs and charts are kept.
