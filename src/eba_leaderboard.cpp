@@ -100,7 +100,7 @@ void save_cfg() {
     if (p.empty() || !g_cfg.window) return;
     if (FILE* f = std::fopen(p.c_str(), "w")) {
         std::fprintf(f, "# Leaderboards (eba_leaderboard.cpp). The token owns your name on the server: keep it private.\n");
-        std::fprintf(f, "shown=%d\nurl=%s\nname=%s\ntoken=%s\n", cfg.shown ? 1 : 0, cfg.url == EBA_LEADERBOARD_URL ? "" : cfg.url.c_str(), cfg.name.c_str(),
+        std::fprintf(f, "shown=%d\nurl=%s\nname=%s\ntoken=%s\n", cfg.shown ? 1 : 0, cfg.url == EBA_LEADERBOARD_URL ? "" : cfg.url.empty() ? "off" : cfg.url.c_str(), cfg.name.c_str(),
                      cfg.token.c_str());
         std::fclose(f);
     }
@@ -120,7 +120,8 @@ void load() {
     g_loaded_cfg = true;
     auto v = read_ini(file("leaderboard.ini"));
     cfg.shown = !v.count("shown") || v["shown"] != "0";
-    cfg.url = v["url"].empty() ? EBA_LEADERBOARD_URL : v["url"];   // the release's server unless another is set
+    // url= empty: the release's server; "off": offline, which stays so across restarts
+    cfg.url = v["url"].empty() ? EBA_LEADERBOARD_URL : v["url"] == "off" ? "" : v["url"];
     cfg.name = v["name"];
     cfg.token = v["token"];
     while (!cfg.url.empty() && cfg.url.back() == '/') cfg.url.pop_back();
@@ -130,10 +131,10 @@ void load() {
         for (int i = 0; i < 32; ++i) std::snprintf(hex + 2 * i, 3, "%02x", (unsigned)(rd() & 0xFF));
         cfg.token = hex;
     }
-    if (cfg.name.empty()) {
-        if (const char* u = SDL_getenv("USERNAME")) cfg.name = u;
-        if (cfg.name.empty()) cfg.name = "Agent";
-        if (cfg.name.size() > 20) cfg.name.resize(20);
+    if (cfg.name.empty()) {                         // never the PC's user name: boards are public
+        char tag[16];
+        std::snprintf(tag, sizeof tag, "Agent-%.4s", cfg.token.c_str() + cfg.token.size() - 4);
+        cfg.name = tag;
     }
     save_cfg();
     for (auto& [k, s] : read_ini(file("leaderboard_bests.ini"))) g_local[k] = std::atoll(s.c_str());
@@ -428,7 +429,15 @@ void settings_window() {
         ImGui::InputText("Name", name, sizeof name);
         ImGui::InputText("Server", url, sizeof url);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Empty: offline, the board shows your own bests.");
-        if (ImGui::Button("Save")) {
+        bool save = ImGui::Button("Save");
+        if (EBA_LEADERBOARD_URL[0] && cfg.url != EBA_LEADERBOARD_URL) {
+            ImGui::SameLine();
+            if (ImGui::Button("Back to the online boards")) {
+                std::snprintf(url, sizeof url, "%s", EBA_LEADERBOARD_URL);
+                save = true;
+            }
+        }
+        if (save) {
             cfg.name = name;
             cfg.url = url;
             while (!cfg.url.empty() && cfg.url.back() == '/') cfg.url.pop_back();
