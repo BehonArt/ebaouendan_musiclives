@@ -15,7 +15,7 @@
 // its credits) even if the save had it cleared already, and an S got live fires
 // every S milestone the save's S ranks reach; the map's tiers, the overall
 // rank and the bonus songs fire as they first happen. Any input counts: the
-// stylus, Tap mode, a gamepad, the assists. Customs (a run of their own, on
+// stylus, Button mode, a gamepad, the assists. Customs (a run of their own, on
 // their own save) never connect.
 //
 // The events (P the game's: eba, oe1, oe2; D e n h x; STAGE the chart's stem, lower case):
@@ -213,6 +213,7 @@ void rla_frame(uint64_t vbl) {
     }
     if (!g_on) return;
     rl_ach_frame();
+    if (rl_ach_connected()) rla_overlay_window();   // so the launcher's pop-ups show over fullscreen
     if (!g_loaded && base()) { g_loaded = true; rl_ach_save_loaded(); }
     const Game& g = game();
     bool song = scene_is_song();

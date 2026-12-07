@@ -42,6 +42,7 @@
 // by default).
 #include "eba.h"
 #include "display.h"
+#include <climits>
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
@@ -63,11 +64,17 @@ constexpr uint32_t kFacePad = 0x780F;               // the gamepad's south, east
 constexpr int kTapFrames = 2;                       // a tap holds the stylus this long
 constexpr double kSpinBoost = 2.0 / 60;             // a press adds 2 turns a second ...
 constexpr double kSpinDecay = 0.9715;               // ... which halve in 0.4 s without presses
-constexpr double kSpinMax = 10.0 / 60;              // at most 10 turns a second
+constexpr double kSpinMax = 8.0 / 60;               // at most 8 turns a second from the presses or the stick
+// Each spinner is capped at its own asked pace (its turns over its frames) times 1.5, or that
+// pace plus 0.75 a second if more, and never past 8: the bonus a quick stylus earns, not more.
+// (10 a second from presses plus the stick's 18 on top made bonuses far beyond a player's:
+// Behon, 7 Dec 2026.) The three games ask alike, measured over every stock chart: EBA's 226
+// spinners 0.96-5.92 turns a second (median 3.91), Ouendan 1's 114 1.20-5.42 (4.59), Ouendan 2's
+// 169 1.29-5.08 (3.95); the cap follows each spinner, so a game's own pace carries over.
 constexpr double kSpinRadius = 40;
 constexpr double kStickDead = 0.6;                  // a stick pushed past this turns a spinner
 constexpr double kStickGain = 1.5;                  // the stylus turns this much for a turn of the stick
-constexpr double kStickMax = 0.3;                   // at most this of a turn a frame (18 a second)
+constexpr double kStickMax = kSpinMax;              // at most this of a turn a frame (8 a second)
 
 struct Note {
     uint32_t at = 0;
@@ -116,7 +123,7 @@ struct Mode {
     double stick_prev = 0, stick_turn = 0;   // its angle then (turns); this frame's turn of it
     eba::SongView view;                 // for the rumble
 } m;
-bool g_tap_used;                         // Tap mode played a note in the song (eba::tap_mode_used)
+bool g_tap_used;                         // Button mode played a note in the song (eba::tap_mode_used)
 
 bool manager_ok(uint32_t a) {
     const eba::Game& g = eba::game();
@@ -269,7 +276,11 @@ void trigger_feel(bool spinning, double speed) {
 // runs the game at full speed (the recomp's turbo: frames neither drawn nor paced, the
 // sound dropped) up to 1.5 s before the first note appears, or until the song is over
 // (the results, or the ending comic). Button mode or not: the buttons do nothing else
-// there. A test run never presses, so it never fast-forwards.
+// there. The same press in a break of a vanilla song (never a custom's) (a cutscene between two sections, or any rest that
+// long) runs on to 1.5 s before the next note appears. A test run never presses, so it
+// never fast-forwards.
+constexpr int kBreakGap = 450;          // frames from a note's end to the next one: 7.5 s or more is a break
+                                        // (stock EBA: breaks mostly 8 s up, rests in play almost never)
 struct FastForward {
     bool on = false;
     uint32_t until = 0;                 // the song frame to stop at (0: when the song scene ends)
@@ -277,7 +288,29 @@ struct FastForward {
     uint32_t mgr = 0;                   // the song whose last note is known
     int last_time = 0;
     uint32_t prev = 0;                  // the hit buttons held at the last call
+    bool pen_prev = false;              // the stylus (mouse) down at the last call
+    int done = 0;                       // the latest end of a note played in this song (frames)
+    int clock_prev = 0;
 } ff;
+
+// The latest note end seen at or before the clock, every frame: the game may drop a played
+// note from its array, so this is kept as the song goes, not read at the press.
+void track_done(uint32_t mgr) {
+    const eba::Game& g = eba::game();
+    int now = (int)rd(g.clock);
+    if (now < ff.clock_prev) ff.done = 0;           // a new song (or a restart)
+    ff.clock_prev = now;
+    uint32_t arr = rd(mgr + g.notes), n = rd(mgr + g.notes + 8);
+    if (!in_main(arr) || n > 4096) return;
+    for (uint32_t i = 0; i < n; ++i) {
+        uint32_t a = rd(arr + 4 * i);
+        if (!in_main(a)) return;
+        Note k = note_at(a);
+        int end = k.time;
+        if (k.kind == 1) { Slider s = slider_at(a); if (s.at) end = s.time + s.n * s.passes; }
+        if (end <= now) ff.done = std::max(ff.done, end);
+    }
+}
 
 bool fast_forward(NdsInput& in, uint32_t mgr, uint64_t vbl) {
     const eba::Game& g = eba::game();
@@ -293,10 +326,13 @@ bool fast_forward(NdsInput& in, uint32_t mgr, uint64_t vbl) {
         in.keys = 0;
         return true;
     }
-    if (!song || !mgr) { ff.prev = 0; return false; }
+    if (!song || !mgr) { ff.prev = 0; ff.done = 0; ff.clock_prev = 0; return false; }
+    track_done(mgr);
     uint32_t held = hit_buttons(in), pressed = held & ~ff.prev;
     ff.prev = held;
-    if (!pressed) return false;
+    bool click = in.pen && !ff.pen_prev;            // a click (the stylus down) skips a break too, not the intro or outro
+    ff.pen_prev = in.pen;
+    if (!pressed && !click) return false;
     // This song's last note's time (a spinner's is its end), read at the press: the next song's
     // notes are often at the last one's address, so a time kept per address went stale, and a press
     // late in a longer song fast-forwarded it (a player's report, 9 Nov 2026).
@@ -309,14 +345,34 @@ bool fast_forward(NdsInput& in, uint32_t mgr, uint64_t vbl) {
     }
     Note first = note_at(rd(arr));
     int now = (int)rd(g.clock);
-    bool intro = !g.intro_skip && now < first.appear, outro = now > ff.last_time + 2;   // (a played note may read state 0 again)
-    if (!(intro || outro)) return false;
+    bool intro = pressed && !g.intro_skip && now < first.appear, outro = pressed && now > ff.last_time + 2;   // (a played note may read state 0 again)
+    // a break: every note that has appeared is a second or more over, the next is far off
+    int rest = 0;                       // the frame to run to (0: not in a break)
+    if (!intro && !outro && !eba::custom_playing()) {   // vanilla songs only: a custom's breaks may not be where a stock chart's are
+        int done = ff.done, next_appear = INT_MAX, next_time = 0;
+        bool showing = false;           // a note on screen now (appeared, not yet over)
+        for (uint32_t i = 0; i < n; ++i) {
+            uint32_t a = rd(arr + 4 * i);
+            Note k = note_at(a);
+            if (k.appear > now) {
+                if (k.appear < next_appear) { next_appear = k.appear; next_time = k.time; }
+            } else if (k.time >= now) showing = true;
+        }
+        bool gap = next_appear != INT_MAX && next_time - done >= kBreakGap;
+        if (!showing && gap && now > done + 60 && now < next_appear - 210)
+            rest = next_appear - 90;    // (worth it only with 2 s or more to run)
+        if (!showing && next_appear - now > 120)  // a press with nothing on screen: why it did or did not skip, in the log
+            nds_note("eba buttons: a press at song frame %d, last note over at %d, next appears %d (at %d): %s", now, done,
+                     next_appear == INT_MAX ? -1 : next_appear, next_time, rest ? "a break, skipped" : "not a break");
+    }
+    if (!(intro || outro || rest)) return false;
     in.keys &= ~(in.pad_keys & kFaceKeys);
+    in.pen = false;
     ff.on = true;
     ff.since = vbl;
-    ff.until = intro ? (uint32_t)std::max(0, first.appear - 90) : 0;
+    ff.until = intro ? (uint32_t)std::max(0, first.appear - 90) : (uint32_t)rest;
     display_set_turbo(true);
-    if (m.log) nds_note("eba buttons: fast-forward from song frame %d (%s)", now, intro ? "the intro" : "the outro");
+    if (m.log) nds_note("eba buttons: fast-forward from song frame %d (%s)", now, intro ? "the intro" : rest ? "a break" : "the outro");
     return true;
 }
 
@@ -458,7 +514,11 @@ void play_input(NdsInput& in, uint64_t vbl) {
     if (m.spinner) {
         Note s = note_at(m.spinner);
         if (now > s.time || s.kind != 2) { m.spinner = 0; m.speed = 0; return; }
-        m.angle += m.speed + m.stick_turn;
+        int frames = (int)rd(eba::note_field(m.spinner, 0x40)), asked = (int)(rd(eba::note_field(m.spinner, 0x44)) & 0xFFFF);
+        double pace = frames > 0 ? asked * 60.0 / frames : 4.0;          // turns a second it asks for
+        double cap = std::min(8.0, std::max(pace * 1.5, pace + 0.75)) / 60;
+        double turn = m.speed + m.stick_turn;
+        m.angle += std::clamp(turn, -cap, cap);     // (presses and stick at once: no faster than the cap)
         m.speed *= kSpinDecay;
         m.view.spin = m.speed + std::abs(m.stick_turn);
         if (m.speed < 0.2 / 60 && !held && !m.stick_on) return;   // stopped: the stylus up
@@ -483,7 +543,8 @@ void hook(NdsInput& in, uint64_t vbl) {
     eba::rumble_frame(m.view, vbl);
     trigger_feel(m.view.kind == 2 && m.view.now >= m.view.start && m.view.now <= m.view.end, m.view.spin);
     eba::ra_frame(vbl);                             // the achievements, on the frame's RAM as it is
-    eba::rla_frame(vbl);                            // Recomp Achievements (RecompLauncher's): the progress after a song
+    eba::rla_frame(vbl);
+    eba::leaderboard_frame(vbl);                    // the leaderboards: the song, its clear
 }
 
 struct Register {

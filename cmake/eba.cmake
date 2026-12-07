@@ -9,7 +9,7 @@
 # version (the About box, the window's title, the executable's version
 # resource). Both apply to the port's own sources only, so switching them
 # rebuilds those and not the recompiled game.
-set(EBA_VERSION "1.3.2" CACHE STRING "eba-recomp's version")
+set(EBA_VERSION "1.3.3" CACHE STRING "eba-recomp's version")
 option(EBA_RELEASE "the release build" OFF)
 set(EBA_IMGUI ${CMAKE_CURRENT_LIST_DIR}/../third_party/imgui)
 set(EBA_RC ${CMAKE_CURRENT_LIST_DIR}/../third_party/rcheevos)
@@ -24,11 +24,15 @@ set(EBA_PORT_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_rumble.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_achievements.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_rla.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../src/eba_overlay.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../src/eba_leaderboard.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../src/eba_romgfx.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_settings.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_customs.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_customs_ui.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_ui.cpp)
-set(EBA_DEFS EBA_VERSION="${EBA_VERSION}")
+set(EBA_LEADERBOARD_URL "" CACHE STRING "the leaderboards' server (tools/leaderboard_server), empty: offline")
+set(EBA_DEFS EBA_VERSION="${EBA_VERSION}" EBA_LEADERBOARD_URL="${EBA_LEADERBOARD_URL}")
 if(EBA_RELEASE)
     list(APPEND EBA_DEFS EBA_RELEASE=1)
     if(WIN32)
@@ -80,3 +84,4 @@ target_link_libraries(rl_achievements PRIVATE rcheevos)
 # sends events only (no reader: rl_ach_init("", NULL, NULL)), so those calls never run
 target_compile_options(rl_achievements PRIVATE -Wno-incompatible-pointer-types)
 target_link_libraries(ndsrun rl_achievements)
+target_include_directories(ndsrun PRIVATE ${EBA_RLA}/cjson)   # the leaderboards read their server's JSON with it

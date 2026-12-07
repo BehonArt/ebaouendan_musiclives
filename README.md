@@ -2,7 +2,7 @@
 
 **Elite Beat Agents, Osu! Tatakae! Ouendan and Moero! Nekketsu Rhythm Damashii
 Osu! Tatakae! Ouendan 2 on Windows**, recompiled from their own code to native
-PC programs, with a launcher, Tap mode for controllers (rumble, DualSense
+PC programs, with a launcher, Button mode for controllers (rumble, DualSense
 triggers), display and look options, assists and No-Fail, Customs (your own
 songs, imported), RetroAchievements and **Customs Studio** (a chart editor), all
 three games alike.
@@ -16,7 +16,7 @@ repository or its releases: the launcher asks for each game's `.nds` dump
 [Quiver](https://quiverlauncher.com/apps/elite-beat-agents-elite-beat-ouendan-music-lives):
 unpack it anywhere, run `eba-recomp.exe`, point each game at its dump, play.
 The mouse is the stylus; for a controller or keyboard, press F1 and turn on Input >
-Tap mode. Windows 10 or 11, 64-bit, a graphics driver with OpenGL 4.5. The README
+Button mode. Windows 10 or 11, 64-bit, a graphics driver with OpenGL 4.5. The README
 in the zip covers controls and options, and
 [its guide](docs/CUSTOMS_STUDIO_GUIDE.md) covers Customs Studio.
 
@@ -76,7 +76,7 @@ EBA's window has a menu bar (`src/eba_ui.cpp`, Dear ImGui in
 
 No menu has submenus (in a small window ImGui puts one over its menu): each
 choice is a list under a grey heading.
-- **Input:** Tap mode ("button mode" in these notes; off by default) on or off, rumble and its strength, up to four hit keys (click one, then
+- **Input:** Button mode (off by default; "Button mode" before 1.3.3) on or off, rumble and its strength, up to four hit keys (click one, then
   press a key; right-click clears), the connected gamepads, the key map.
 - **Sound & Timing:** the **Volume** (75% at first: the games are mixed loud), the
   offset (-8 to +8 frames), the sound's latency (1 to 6
@@ -420,7 +420,7 @@ loads, with its list and progress, and unlocks pop up at the lower right.
   months public, its compliance list); this one is not.
 - **The game as made.** Achievements are paused (not checked; when the
   pause ends they start over from their own start conditions, `rc_client_reset`)
-  in Customs, in a song played with Tap mode (from the first press until the next
+  in Customs, in a song played with Button mode (from the first press until the next
   song; it may stay switched on), with the approach or hit circle assist or
   No-Fail, the game's autoplay, a replay played back, or a test's `--port`
   options. A pop-up says so. The timing offset, the sound's latency, the
@@ -452,7 +452,7 @@ points: `docs/recomp-achievements/` (made by `tools/make_rla_lists.py`).
   fired. A loaded save fires nothing by itself. Re-clears count: a song
   cleared live fires its clear (the finale its credits) and an S got live
   every S milestone the save reaches, even with old progress.
-- **Any input counts** (the stylus, Tap mode, a gamepad, the assists). A song
+- **Any input counts** (the stylus, Button mode, a gamepad, the assists). A song
   played with autoplay or a replay fires nothing (what it brought is never
   fired); Customs (their own runs, on their own save) never connect.
 - `--port rla-print=N` logs the events the progress meets at VBlank N (tests);
@@ -634,7 +634,7 @@ In a window (put `C:\msys64\ucrt64\bin` on PATH; mouse = stylus, Esc quits):
 
 # Future updates (not in 1.0)
 
-The 1.0 release is the three games, playable by touch or Tap mode, with the
+The 1.0 release is the three games, playable by touch or Button mode, with the
 display, timing, assist and effect options above, Customs, RetroAchievements,
 the launcher and Customs Studio (`studio/`, [its README](studio/README.md)). Everything
 in this part is already in the code but switched off in release builds

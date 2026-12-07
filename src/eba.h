@@ -119,12 +119,12 @@ int difficulty_index(char d);                       // e n h x: 0 .. 3, the sess
 
 // ---- button mode (eba_buttons.cpp) -------------------------------------------------------
 struct Buttons {
-    bool on = false;                    // the face buttons and keys hit notes in a song (Input > Tap mode)
+    bool on = false;                    // the face buttons and keys hit notes in a song (Input > Button mode)
     int keys[4] = {44, 0, 0, 0};        // SDL scancodes that hit too (44: Space), 0: none
     bool trigger_feel = true;           // a DualSense's triggers push back on spinners
 };
 Buttons& buttons();
-bool tap_mode_used();                   // Tap mode has played a note in this song (or the last one, until the next starts)
+bool tap_mode_used();                   // Button mode has played a note in this song (or the last one, until the next starts)
 void buttons_options();                 // --port's buttons options
 void debug_pokes(uint64_t vblank);      // --port poke=ADDR:VALUE@VBLANK (tests)
 bool note_ends_combo(uint32_t note);    // the next note starts a new combo (its number 1), or none follows
@@ -249,12 +249,26 @@ bool ra_signed_in();
 std::string ra_status();                            // signed in, the game's set and its progress
 const char* ra_paused_by();                         // why they are paused now (nullptr: they count)
 struct RaToast { std::string title, text; };
+// ---- leaderboards (eba_leaderboard.cpp): the vanilla songs, touch and Button mode apart ----
+void leaderboard_frame(uint64_t vblank);            // each frame: the song, its clear sent
+void leaderboard_draw();                            // the panel at the left, in a song
+bool leaderboard_key(int scancode);                 // Tab: shown or hidden (true: taken)
+bool& leaderboard_shown();
+void leaderboard_saved();
+void leaderboard_settings_open();
+std::string song_title(int stage);                  // a vanilla stage's song (EBA), else its stem
+// ---- the game's own pictures from the cartridge (eba_romgfx.cpp) -------------------------
+struct GameTex { unsigned id = 0; int w = 0, h = 0; };
+std::vector<uint8_t> rom_file(const std::string& path);   // a file of the run's ROM, LZ10 undone
+GameTex game_texture(const std::string& name, const std::string& pal, int fmt, int w, int h);
+bool customs_ui_escape();                          // Esc with the Customs screen open: closed (true)
+void rla_overlay_window();      // eba_overlay.cpp: let other windows' pop-ups show over fullscreen
 std::vector<RaToast> ra_toasts();                   // the pop-ups to show now
 rc_client_t* ra_client();                           // for the list (rc_client.h)
 
 // ---- Recomp Achievements (eba_rla.cpp): RecompLauncher's own set --------------------------
 // Events the game's progress fires (its save's data in RAM), checked after each song; the list
-// RecompLauncher hosts maps them to achievements. Any input counts (the stylus, Tap mode, a
+// RecompLauncher hosts maps them to achievements. Any input counts (the stylus, Button mode, a
 // gamepad); a song played with autoplay or a replay fires nothing, and Customs never do.
 // Started without RecompLauncher, nothing is sent (the events are still logged).
 void rla_init();                                    // after the settings

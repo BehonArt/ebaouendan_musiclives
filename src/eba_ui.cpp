@@ -130,7 +130,7 @@ void look_menu() {
 
 void input_menu() {
     Buttons& b = buttons();
-    if (ImGui::MenuItem("Tap mode", nullptr, b.on)) { b.on = !b.on; settings_save(); }
+    if (ImGui::MenuItem("Button mode", nullptr, b.on)) { b.on = !b.on; settings_save(); }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("In a song, a gamepad's face buttons, its d-pad or the keys below hit the notes:\n"
                           "tap on the beat, hold through sliders; for spinners mash, pull the triggers\n"
@@ -141,7 +141,7 @@ void input_menu() {
     ImGui::BeginDisabled(!b.on);
     if (ImGui::MenuItem("Rumble", nullptr, r.on)) { r.on = !r.on; settings_save(); }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("In Tap mode, the gamepad's motors (a DualSense's haptics, a Switch controller's HD rumble):\n"
+        ImGui::SetTooltip("In Button mode, the gamepad's motors (a DualSense's haptics, a Switch controller's HD rumble):\n"
                           "high for the note that ends a combo and a spinner's end, medium for each hit and miss,\n"
                           "low for slider ticks; nothing while a spinner turns.");
     ImGui::BeginDisabled(!r.on);
@@ -323,7 +323,7 @@ void ra_window() {
     if (const char* why = ra_paused_by(); why && ra_signed_in() && a.on)
         ImGui::TextColored(ImVec4(1, 0.75f, 0.3f, 1), "Paused: %s.", why);
     ImGui::TextDisabled("Casual mode. Achievements count only for the game as made: not in Customs,");
-    ImGui::TextDisabled("a song played with Tap mode, with an assist (approach, hit circle, No-Fail), autoplay or a replay.");
+    ImGui::TextDisabled("a song played with Button mode, with an assist (approach, hit circle, No-Fail), autoplay or a replay.");
     ImGui::Separator();
     if (!ra_signed_in()) {
         if (a.user[0] && !g_ra_user[0]) std::snprintf(g_ra_user, sizeof g_ra_user, "%s", a.user.c_str());
@@ -433,6 +433,8 @@ void draw(int, int) {
             if (ImGui::MenuItem("Customs...")) customs_ui_open();
             if (custom_playing() && ImGui::MenuItem("Back to campaign")) customs_back_to_campaign();
             if (ImGui::MenuItem("RetroAchievements...")) g_ra = true;
+            if (ImGui::MenuItem("Leaderboard in songs", "Tab", leaderboard_shown())) { leaderboard_shown() = !leaderboard_shown(); leaderboard_saved(); }
+            if (ImGui::MenuItem("Leaderboard settings...")) leaderboard_settings_open();
             ImGui::Separator();
             if (ImGui::MenuItem("Screenshot", "F12")) push_key(SDL_SCANCODE_F12);
             if (ImGui::MenuItem("Open the save folder")) SDL_OpenURL(("file:///" + std::filesystem::absolute(g_cfg.out).string()).c_str());
@@ -459,6 +461,7 @@ void draw(int, int) {
     help_windows();
     customs_ui_draw();
     ra_window();
+    leaderboard_draw();
     ra_toasts_draw();
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -480,6 +483,8 @@ bool event(const void* p) {
             return true;
         }
         if (e.key.scancode == SDL_SCANCODE_F1) { g_shown = !g_shown; return true; }
+        if (!io.WantCaptureKeyboard && leaderboard_key(e.key.scancode)) return true;
+        if (e.key.scancode == SDL_SCANCODE_ESCAPE && customs_ui_escape()) return true;   // Esc closes Customs, not the game
         if (e.key.scancode == SDL_SCANCODE_ESCAPE &&
             ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
             return true;                            // Esc closes the menu, not the game

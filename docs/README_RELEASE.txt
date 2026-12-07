@@ -27,13 +27,13 @@ In a game
 ---------
 The mouse is the stylus: this is the game as made.
 
-To play with a controller or keyboard, press F1 and turn on Input > Tap mode.
+To play with a controller or keyboard, press F1 and turn on Input > Button mode.
 A gamepad's face buttons or d-pad (or Space) then tap the note on the beat; hold
 through sliders; for spinners, mash, pull the triggers, or turn the left stick
 round. Rumble and DualSense trigger resistance come with it.
 
 F1 shows or hides the options bar: Display (resolution up to 4K, layout,
-frame rate, Vsync, fullscreen), Look (picture filter), Input (Tap mode, rumble,
+frame rate, Vsync, fullscreen), Look (picture filter), Input (Button mode, rumble,
 keys), Timing (offset and calibration), Assist (approach speed, hit circle,
 No-Fail), Effects (fire).
 F11 or Alt+Enter: fullscreen. F12: a screenshot, in the game's save folder.
@@ -56,7 +56,7 @@ RetroAchievements
 -----------------
 Game > RetroAchievements signs in with your account (casual mode). Achievements
 count when a game is played as made: by touch (the mouse), with no assists.
-Customs, or using Tap mode's buttons in a song, pauses them for that song.
+Customs, or using Button mode's buttons in a song, pauses them for that song.
 
 Your files
 ----------

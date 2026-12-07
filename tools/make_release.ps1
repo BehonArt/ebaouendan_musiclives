@@ -25,7 +25,7 @@
 # in build\dist_test_keep\ if the script stops on an error).
 # Afterwards the build trees are put back in development mode (only the port's
 # own sources rebuild), unless -KeepRelease. -NoBuild packages what is built.
-param([string]$Version = "1.3.2", [switch]$NoBuild, [switch]$KeepRelease, [string]$HeaderArt = "",
+param([string]$Version = "1.3.3", [string]$LeaderboardUrl = "https://musiclives-leaderboards.neonriffs.workers.dev", [switch]$NoBuild, [switch]$KeepRelease, [string]$HeaderArt = "",
       [string]$Toolkit = "F:\dxvk_remix\Claude\EBAHD Old\rom_hacking\tools", [switch]$SkipStudioBuild)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -35,7 +35,7 @@ $rootUnix = "/" + $root.Substring(0, 1).ToLower() + ($root.Substring(2) -replace
 $games = [ordered]@{ EBA = "build/recomp"; OE1 = "build/oe1/recomp"; OE2 = "build/oe2/recomp" }
 
 function Build-Tree([string]$tree, [string]$release) {
-    & $bash -lc "cd '$rootUnix' && EBA_RELEASE=$release EBA_VERSION=$Version RECOMP_DIR=$tree tools/build.sh"
+    & $bash -lc "cd '$rootUnix' && EBA_RELEASE=$release EBA_VERSION=$Version EBA_LEADERBOARD_URL=$LeaderboardUrl RECOMP_DIR=$tree tools/build.sh"
     if ($LASTEXITCODE -ne 0) { throw "the build of $tree failed" }
 }
 

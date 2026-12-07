@@ -1,0 +1,10 @@
+name = "musiclives-leaderboards"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "musiclives"
+database_id = "78018e72-bbb0-4a95-9aee-46144233516e"

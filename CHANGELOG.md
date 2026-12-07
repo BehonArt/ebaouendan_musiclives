@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.3.3
+
+Leaderboards, a new Customs screen, and quicker breaks, in all three games. If you have 1.3.x, update: your saves, settings, customs and charts are kept.
+
+### New
+- **Leaderboards for the story's songs.** In a song, a board at the left of the window shows the top scores and your live score climbing them. Every song and difficulty has two boards: **touch** (red, the mouse or a touch screen) and **Button mode** (blue). **Tab** shows or hides it (Game > Leaderboard in songs), and Game > Leaderboard settings sets your name. Clears count when the game is played as made: no Customs, autoplay, replays or assists.
+- **A new Customs screen**, drawn with the game's own hit circles, approach rings, judgement marks, digits and spinner, read from your cartridge. Up/Down picks a song, Left/Right a difficulty, Enter plays, Esc closes. **List view** brings back the old screen.
+- **Customs play their preview when you pick them** (osu!-style): their own preview, or 25 s of the song from about a third in (`preview_at=` in custom.ini picks the spot).
+- **Skip breaks:** in a story song, a button, a hit key or a click during a break between sections fast-forwards to just before the next notes. Customs' breaks are left alone.
+
+### Changed
+- **Tap mode is now Button mode** (touch already has you tapping). Your setting is kept.
+- **Button mode spinners spin at a player's pace:** each spinner is capped at 1.5 times the pace it asks for (8 turns a second at most), presses and the stick together. Before, mashing and the stick together could pile up spinner bonuses no stylus could reach.
+
+### Fixed
+- **Combo colours in customs** (Customs Studio, all three games): the "1" of many combos showed in the previous combo's colour, and a few combos changed colour partway. A note's colour byte is really the next note's colour; every build now writes it so. Rebuild a custom to fix it.
+- **RecompLauncher's achievement pop-ups were hidden in fullscreen.** While the launcher is connected, the fullscreen window no longer covers them.
+
 ## v1.3.2
 
 Customs Studio fixes for charters: stages play their whole ending, finales line up with your song, and guitar-game conversions on a finale chart the whole song. The games themselves are unchanged. If you have 1.3.x, update: your saves, settings, customs and charts are kept.
