@@ -9,13 +9,15 @@
 # version (the About box, the window's title, the executable's version
 # resource). Both apply to the port's own sources only, so switching them
 # rebuilds those and not the recompiled game.
-set(EBA_VERSION "1.3.3" CACHE STRING "eba-recomp's version")
+set(EBA_VERSION "1.3.4" CACHE STRING "eba-recomp's version")
 option(EBA_RELEASE "the release build" OFF)
 set(EBA_IMGUI ${CMAKE_CURRENT_LIST_DIR}/../third_party/imgui)
 set(EBA_RC ${CMAKE_CURRENT_LIST_DIR}/../third_party/rcheevos)
 set(EBA_PORT_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/../src/games.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_paths.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../src/eba_unlock.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/../src/eba_skin_import.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_buttons.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_timing.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../src/eba_play.cpp

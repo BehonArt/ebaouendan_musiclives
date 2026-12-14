@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.3.4
+
+Unlock All, osu! skins, and the first Linux build. If you have 1.3.x, update: your saves, settings, customs and charts are kept.
+
+### New
+- **Unlock All** (Game > Unlock All, then restart the game): every song and difficulty of the story open, on a save of its own. Your campaign's save is only read: its best scores carry into Unlock All, and nothing goes back. Leaderboards still count; Recomp Achievements and RetroAchievements stay off while it is on.
+- **osu! skins** (Look > Import osu! skin...): pick an osu!standard skin's `.osk`, or `skin.ini` in its unpacked folder. Its circles, numbers, approach circles, slider ball and judgements show in all three games (the spinner and combo "x" in Elite Beat Agents). Pictures only: the games' sounds stay. Imported skins are listed under Look.
+- **Linux build** (x86-64, glibc 2.35 or newer): the three games and the launcher. It has no leaderboards, RetroAchievements sign-in or Customs Studio yet.
+
 ## v1.3.3
 
 Leaderboards, a new Customs screen, and quicker breaks, in all three games. If you have 1.3.x, update: your saves, settings, customs and charts are kept.

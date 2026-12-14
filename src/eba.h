@@ -35,6 +35,16 @@ constexpr bool kRelease = false;
 std::string data_dir();                 // that folder (ends with a separator)
 std::string exe_dir();                  // the executable's folder (ends with a separator)
 bool portable();
+// Unlock All (eba_paths.cpp): the run plays on a save of its own (<game>_unlocked.sav, started from a
+// fully unlocked one) and Recomp Achievements / RetroAchievements stay off. The leaderboard is not
+// touched: it takes the song's score from either save. Chosen at launch (Game > Unlock All, or --port
+// unlock-all); the menu writes the setting for the next launch.
+bool unlock_all_active();               // this run is on the Unlock All save
+bool& unlock_all_setting();             // the setting (settings.ini: unlock_all), for the next launch
+struct Game;
+// eba_unlock.cpp: makes the Unlock All save (first time: the shipped unlocked one, scores wiped) and
+// takes into it each record the campaign's save beats; the campaign's is only read
+void unlock_save_prepare(const std::string& path, const std::string& campaign, const Game& g);
 
 inline uint32_t rd(uint32_t a) { uint32_t v; std::memcpy(&v, g_main + (a & 0x3FFFFFu), 4); return v; }
 inline int16_t rh(uint32_t a) { int16_t v; std::memcpy(&v, g_main + (a & 0x3FFFFFu), 2); return v; }
@@ -85,6 +95,7 @@ struct Game {
     const char* skins_dir = "";         // the skins' folder (texture packs made for this game), "": none
     bool intro_skip = true;             // a song's intro has the game's own SKIP (EBA, Ouendan 2; not Ouendan 1)
     uint32_t save_size = 8192;          // the cartridge's backup chip: a save made from nothing is this big
+    uint32_t save_block = 0;            // the save's block (at 0 and at the chip's end, a CRC-16 last): eba_unlock.cpp
     const char* customs_dir = "customs";
     // Customs' start save, made by the game itself on a first use (customs/pristine.sav): its
     // first boot on an empty save, headless: the title tapped at `title`, then SKIP tapped at
@@ -183,11 +194,8 @@ void rumble_judged(uint32_t note, int grade);      // each tap the judge judges 
 void rumble_options();                             // --port rumble[=off] rumble-strength=N rumble-log
 
 // ---- skins (eba_skins.cpp): texture packs for the notes' pictures ----------------------
-// Off for 1.0 (the Look menu shows no Skin or HD rings, saved choices are kept but not
-// loaded) until a full HD skin is made; true brings both back.
-constexpr bool kSkins = false;
 // <skins_dir>/<name>/ (beside the ROM, else here), a pack of pictures by texture hash
-// (tools/make_texture_pack.py makes one from an osu! skin); <skins_dir>/_hd-rings/ the
+// (eba_skin_import.cpp makes one from an osu! skin); <skins_dir>/_hd-rings/ the
 // approach circles redrawn smooth, _hd-rings-thin/ and _hd-rings-thinner/ thinner. The
 // skin first, then the rings.
 struct Skin { std::string name; int hd_rings = 0; };   // name "": the game's own; rings 0 off, 1 normal, 2 thin, 3 thinner
@@ -196,6 +204,10 @@ std::vector<std::string> skins_list();                 // the skins found
 bool hd_rings_available(int width);                    // 1 normal, 2 thin, 3 thinner
 void skins_apply();                                    // after a change: the packs to the renderer
 void skins_options();                                  // --port skin=NAME hd-rings[=off|thin|thinner]
+std::string skins_folder();                            // where they are (UTF-8, '/')
+void skin_import_dialog();                             // eba_skin_import.cpp: pick a .osk or a skin's folder
+void skin_import_now(const std::string& path);         // imported and chosen at once (--port skin-import=PATH)
+void skin_import_frame();                              // each drawn frame: a picked one imported, and said
 
 // ---- Customs (eba_customs.cpp) -----------------------------------------------------------
 struct Custom {

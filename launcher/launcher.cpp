@@ -45,6 +45,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -132,10 +133,18 @@ std::string ustr(const fs::path& p) { auto u = p.u8string(); return std::string(
 
 const ImVec4 kOk(0.45f, 0.85f, 0.45f, 1), kWarn(1, 0.72f, 0.3f, 1), kDim(0.62f, 0.62f, 0.66f, 1);
 
+// the games' executables: EBA.exe on Windows, EBA on Linux
+#ifdef _WIN32
+constexpr const char* kExe = ".exe";
+#else
+constexpr const char* kExe = "";
+#endif
+constexpr char kSep = (char)fs::path::preferred_separator;
+
 std::string data_dir(const char* id) {
     std::string d;
-    if (!g_data_override.empty() && !std::strcmp(id, "Launcher")) d = g_data_override + "\\";
-    else if (g_portable) d = (fs::path(g_exe_dir) / "userdata" / id).string() + "\\";
+    if (!g_data_override.empty() && !std::strcmp(id, "Launcher")) d = g_data_override + kSep;
+    else if (g_portable) d = (fs::path(g_exe_dir) / "userdata" / id).string() + kSep;
     else if (char* p = SDL_GetPrefPath("eba-recomp", id)) {
         d = p;
         SDL_free(p);
@@ -251,10 +260,10 @@ void check(int i) {
     s.has_music = s.state == Rom::Good && rom_music_load(s.rom, kGames[i].menu_strm, s.music);
 }
 
-std::string studio_exe() { return (fs::path(g_exe_dir) / "Customs Studio" / "Customs Studio.exe").string(); }
+std::string studio_exe() { return (fs::path(g_exe_dir) / "Customs Studio" / (std::string("Customs Studio") + kExe)).string(); }
 bool studio_present() {
     std::error_code ec;
-    return fs::exists(fs::path(g_exe_dir) / "Customs Studio" / "Customs Studio.exe", ec);
+    return fs::exists(studio_exe(), ec);
 }
 
 // the chart editor, a program of its own (it stays open when the launcher closes)
@@ -278,7 +287,7 @@ void open_studio() {
 
 bool exe_present(int i) {
     std::error_code ec;
-    return fs::exists(fs::path(g_exe_dir) / (std::string(kGames[i].id) + ".exe"), ec);
+    return fs::exists(fs::path(g_exe_dir) / (std::string(kGames[i].id) + kExe), ec);
 }
 
 // a file given for game i (or for whichever game it is: i < 0)
@@ -319,7 +328,7 @@ void SDLCALL picked(void* user, const char* const* files, int) {
 void open_folder(const std::string& dir) { SDL_OpenURL(("file:///" + dir).c_str()); }
 
 void play(int i) {
-    std::string exe = (fs::path(g_exe_dir) / (std::string(kGames[i].id) + ".exe")).string();
+    std::string exe = (fs::path(g_exe_dir) / (std::string(kGames[i].id) + kExe)).string();
     std::string log = data_dir(kGames[i].id) + kGames[i].id + ".log";
     const char* argv[] = {exe.c_str(), g_slots[i].rom.c_str(), "--window", nullptr};
     SDL_PropertiesID p = SDL_CreateProperties();
@@ -511,14 +520,37 @@ bool card(int i, SDL_Window* win, bool& focused) {
     return hovered || nav;
 }
 
-// Windows' Segoe UI (and its bold for the titles) with a Japanese font merged in, else ImGui's own
+// Windows' Segoe UI (and its bold for the titles) with a Japanese font merged in, else ImGui's own;
+// on Linux the usual system fonts (Noto Sans, else DejaVu Sans) and Noto Sans CJK
 void fonts(float size) {
     ImGuiIO& io = ImGui::GetIO();
+    auto exists = [](const std::string& p) { std::error_code ec; return !p.empty() && fs::exists(p, ec); };
+#ifdef _WIN32
     std::string win = "C:\\Windows";
     if (const char* w = SDL_getenv("WINDIR")) win = w;
     auto font = [&](const char* name) { return win + "\\Fonts\\" + name; };
-    auto exists = [](const std::string& p) { std::error_code ec; return fs::exists(p, ec); };
     const char* jp[] = {"YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"};
+#else
+    // the first of a family's usual places that exists ("": none)
+    auto font = [&](const char* name) -> std::string {
+        static const std::map<std::string, std::vector<const char*>> where = {
+            {"segoeui.ttf", {"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+                             "/usr/share/fonts/google-noto/NotoSans-Regular.ttf", "/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf",
+                             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf",
+                             "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"}},
+            {"segoeuib.ttf", {"/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+                              "/usr/share/fonts/google-noto/NotoSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                              "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+                              "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"}},
+            {"cjk", {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+                     "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"}}};
+        auto it = where.find(name);
+        if (it != where.end())
+            for (const char* p : it->second) { std::error_code ec; if (fs::exists(p, ec)) return p; }
+        return "";
+    };
+    const char* jp[] = {"cjk"};
+#endif
     auto add = [&](const char* latin) -> ImFont* {
         if (!exists(font(latin))) return nullptr;
         ImFont* f = io.Fonts->AddFontFromFileTTF(font(latin).c_str(), size);
@@ -696,7 +728,12 @@ int main(int argc, char** argv) {
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Each game's difficulty-select music, from your dump:\nonce when it is added, and while the mouse is on its card.");
         ImGui::SameLine(0, fs_ * 1.5f);
         ImGui::TextColored(kDim, "Saves and settings: %s.   In a game, F1 shows or hides the options bar.",
-                           g_portable ? "beside this program (portable)" : "%APPDATA%\\eba-recomp");
+                           g_portable ? "beside this program (portable)"
+#ifdef _WIN32
+                                      : "%APPDATA%\\eba-recomp");
+#else
+                                      : "~/.local/share/eba-recomp");
+#endif
         ImGui::TextColored(kDim, "A fan project, not affiliated with Nintendo or iNiS.");
         ImGui::End();
         ImGui::Render();

@@ -1,23 +1,27 @@
 # Elite Beat Ouendan: Music LIVES (eba-recomp)
 
 **Elite Beat Agents, Osu! Tatakae! Ouendan and Moero! Nekketsu Rhythm Damashii
-Osu! Tatakae! Ouendan 2 on Windows**, recompiled from their own code to native
+Osu! Tatakae! Ouendan 2 on Windows and Linux**, recompiled from their own code to native
 PC programs, with a launcher, Button mode for controllers (rumble, DualSense
 triggers), display and look options, assists and No-Fail, Customs (your own
-songs, imported), RetroAchievements and **Customs Studio** (a chart editor), all
-three games alike.
+songs, imported), osu! skins, Unlock All, RetroAchievements and **Customs
+Studio** (a chart editor, Windows), all three games alike.
 
 **Discord:** https://discord.gg/XGPhewDEtn (customs, help, bug reports)
 
 **You need your own cartridge dumps.** Nothing of the games is in this
 repository or its releases: the launcher asks for each game's `.nds` dump
-(EBA USA, Ouendan 1 and 2 Japan) and checks it. The release zip is on the
+(EBA USA, Ouendan 1 and 2 Japan) and checks it. The releases are on the
 [Releases](../../releases) page, and on
 [Quiver](https://quiverlauncher.com/apps/elite-beat-agents-elite-beat-ouendan-music-lives):
 unpack it anywhere, run `eba-recomp.exe`, point each game at its dump, play.
 The mouse is the stylus; for a controller or keyboard, press F1 and turn on Input >
-Button mode. Windows 10 or 11, 64-bit, a graphics driver with OpenGL 4.5. The README
-in the zip covers controls and options, and
+Button mode. Windows 10 or 11, 64-bit, a graphics driver with OpenGL 4.5.
+
+**Linux** (x86-64, glibc 2.35 or newer, OpenGL 4.5): unpack the `.tar.gz` and run
+`./eba-recomp`. It has no leaderboards, RetroAchievements sign-in or Customs
+Studio yet; [its README](docs/LINUX_README.txt) has the details. The README
+in the download covers controls and options, and
 [its guide](docs/CUSTOMS_STUDIO_GUIDE.md) covers Customs Studio.
 
 The project's own code is MIT (`LICENSE`). Built on
@@ -64,15 +68,14 @@ runtime gap seen: 3D edge marking is not drawn (the EBA and OE2 stage maps).
 EBA's window has a menu bar (`src/eba_ui.cpp`, Dear ImGui in
 `third_party/imgui`, v1.92.9b):
 
-- **Game:** screenshot (F12), quit (Esc).
+- **Game:** screenshot (F12), **Unlock All** (next launch), quit (Esc).
 - **Display:** resolution (Auto, or 1x to 6x), layout (vertical, side by
   side, top screen only, bottom screen only; F9 cycles), frame rate (DS,
   60, 120, 240, uncapped), Vsync (Auto: on when the display's refresh rate
   suits the frame rate; On: always, no tearing; Off: never, the least
   latency; `--vsync auto|on|off`), fullscreen (F11, Alt+Enter), low latency.
-- **Look:** the filter. Skins and HD approach circles are switched off for
-  1.0 (`kSkins` in `src/eba.h`) until a full HD skin is made (see Future
-  updates).
+- **Look:** the filter, the skin (**Import osu! skin...**, or one of the
+  packs in `skins/`) and, when its pack is there, HD approach circles.
 
 No menu has submenus (in a small window ImGui puts one over its menu): each
 choice is a list under a grey heading.
@@ -571,6 +574,25 @@ and kept, any other file is refused; Play starts EBA in its window, titled
 `userdata\EBA\`. Release game executables are Windows programs (no console
 window); the launcher keeps their output.
 
+## Unlock All (`src/eba_unlock.cpp`)
+
+**Game > Unlock All** (settings.ini `unlock_all`, or `--port unlock-all`), from
+the next launch: the game runs on `<game>_unlocked.sav` beside the campaign's
+save. It is made from `unlock/<game>.dat` (a finished campaign's progress block
+with every score wiped), and each launch takes in the campaign's best scores;
+the campaign's save is only read. While it is on, RetroAchievements and Recomp
+Achievements stay off; leaderboards still count. Windowed story runs only, never
+Customs.
+
+## Linux (`tools/build_linux.sh`)
+
+`SDL3_PREFIX=/opt/sdl3 EBA_VERSION=1.3.4 tools/build_linux.sh` packages
+`dist/eba-recomp-linux-v1.3.4-x86_64.tar.gz` from the generated sources in
+`build/` (made on Windows; no ROM is needed on Linux). It needs clang, cmake,
+ninja, patchelf and SDL 3.4 or newer. Build on the oldest distribution to be
+supported: Ubuntu 22.04 gives glibc 2.35. The network code (leaderboards,
+RetroAchievements sign-in) is Windows-only.
+
 ## Release builds and where the player's files go
 
 `EBA_RELEASE=ON tools/build.sh` (or `cmake -DEBA_RELEASE=ON`) builds the
@@ -650,10 +672,6 @@ The developer's notes on each follow.
 
 ## Skins and texture packs (`src/eba_skins.cpp`, ndskit `texpack.cpp`)
 
-*Off in 1.0:* `kSkins = false` (`src/eba.h`) hides the menus and loads no
-pack (ndsrun's own `--port tex-pack=` still works); the play folders and the
-release zip carry no `skins` folder.
-
 The 3D renderer can draw a PNG in place of any DS texture (patch
 `ndskit-texpacks.patch`). A texture is named by a hash of its texels (and the
 palette entries it uses); a pack is a folder of pictures:
@@ -672,28 +690,29 @@ coordinates and wrap. `--port tex-dump=DIR` writes every texture drawn, as
 PNG, with `index.txt` (hash, format, size, frame, shape); `--port
 tex-pack=DIR[;DIR]` loads packs (the first wins).
 
-**Skins** (Display > Skin) are packs in `skins/<name>/` beside the ROM (a
-play folder's) or here; `skins/_hd-rings/` is **HD approach circles**, the
-three approach rings redrawn smooth (under a skin's own): the ring textures'
-shapes are the same in all three games (hashes `bfc0096910488515`,
-`40239154a3f1c691`, `bb1d0471b237cda1`), so the one pack serves EBA, Ouendan
-1 and Ouendan 2, with Thin and
-Thinner variants in `_hd-rings-thin/` (0.6x as thick) and
-`_hd-rings-thinner/` (0.35x). Pictures only: the game's sounds stay.
-`tools/make_texture_pack.py` makes both:
+**Skins** (Look) are packs in `skins/<name>/` beside the executable, else
+beside the ROM. **Import osu! skin...** (`src/eba_skin_import.cpp`, or
+`--port skin-import=PATH`) makes one from an osu!standard skin's `.osk`, `.zip`
+or folder: all three games' circle atlases (hitcircle tinted by the skin's combo
+colour nearest each atlas's, its overlay, numbers, the reverse arrow), the
+approach rings, the slider ball and glow and the judgements, and EBA's combo "x",
+spinner and SPIN!, each fitted to the DS picture's box (`src/eba_skin_layout.h`,
+made from texture dumps by `tools/make_skin_layout.py`). Pictures only: the
+game's sounds stay.
 
-    py -3 tools/make_texture_pack.py skin "F:\osu!\Skins\ebo-hd" "skins/Elite Beat Osu! HD"
+`skins/_hd-rings/` is **HD approach circles**, the three approach rings redrawn
+smooth (under a skin's own): the ring textures' shapes are the same in all three
+games (hashes `bfc0096910488515`, `40239154a3f1c691`, `bb1d0471b237cda1`), so
+the one pack serves them all, with Thin and Thinner variants in
+`_hd-rings-thin/` (0.6x as thick) and
+`_hd-rings-thinner/` (0.35x). `tools/make_texture_pack.py` makes them:
+
     py -3 tools/make_texture_pack.py hd-rings skins/_hd-rings
     py -3 tools/make_texture_pack.py hd-rings skins/_hd-rings-thin --width 0.6
     py -3 tools/make_texture_pack.py hd-rings skins/_hd-rings-thinner --width 0.35
 
-From an osu! skin's @2x images it builds EBA's four circle atlases (hitcircle
-tinted by the skin's combo colour nearest each atlas's, its overlay, its
-numbers 1-15, the reverse arrow), the approach rings, the slider ball and
-glow, the judgements, the miss X, the spinner and SPIN!, each fitted to the
-DS picture's box (from a dump of all four difficulties, `--dump`). EBA's
-textures are the same on every difficulty. `skins/` is not in git (a skin's
-art is its author's).
+The release carries no `skins` folder. `skins/` is not in git (a skin's art is
+its author's).
 
 ## Next (developer notes)
 

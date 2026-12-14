@@ -1,0 +1,13 @@
+--- a/runtime/display.cpp	2026-12-07 20:54:54.567352612 -0500
++++ b/runtime/display.cpp	2026-12-07 20:54:54.569192628 -0500
+@@ -626,6 +626,10 @@
+     loc_out_bottom = glGetUniformLocation(out_prog, "u_bottom");
+     glCreateTextures(GL_TEXTURE_2D, 1, &words_tex);
+     glTextureStorage2D(words_tex, 1, GL_RG32UI, 256, 384);
++    // an integer texture must sample NEAREST (the default MIN_FILTER is a mipmap one): Mesa, which
++    // follows the spec, otherwise reads it as incomplete (all zeros, a black picture); NVIDIA lets it pass
++    glTextureParameteri(words_tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTextureParameteri(words_tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+     glCreateVertexArrays(1, &empty_vao);
+     render_target(t_one, 1);
+     if (vis) {

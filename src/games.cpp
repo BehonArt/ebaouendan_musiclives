@@ -57,6 +57,7 @@ Game make_eba() {
     g.stages = {"SS01", "SS02", "SS06", "SS04", "SS05", "SS09", "SS10", "SS03", "SS08", "SS11", "SS13", "SS12",
                 "SSB03", "SS07", "SS15A", "SS15B", "SSB02", "SSB01", "SS14"};   // the table at 0x020B3EE4
     g.save_size = 262144;               // 256 KiB flash
+    g.save_block = 0xA8E;
     g.customs_dir = "customs";
     // an empty save: the title, then Kahn's briefing (the tutorial) until the main menu
     g.first_boot = {950, 245, 183, 1350, 7000};
@@ -111,6 +112,7 @@ Game make_oe2() {
     g.stages = {"OS01", "OS02", "OS04", "OS06", "OS08", "OS10", "OSB02", "OS11", "OS03", "OS07", "OS14", "OS12",
                 "OS13", "OS05", "OS15A", "OS15B", "OSB03", "OSB01", "OS09"};   // the table at 0x02092020
     g.save_size = 262144;               // 256 KiB flash
+    g.save_block = 0xD06;
     g.customs_dir = "customs_oe2";
     g.first_boot = {1850, 238, 183, 2250, 7000};   // the title, the briefing's スキップ until the menu
     g.skins_dir = "skins";              // the HD approach-circle packs: the ring shapes are the same in all three games
@@ -161,6 +163,7 @@ Game make_oe1() {
     g.stages = {"s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "s09", "s10", "s11", "s12", "s13",
                 "s14", "s15"};                // its name is "%c%02d" of the index + 1
     g.save_size = 8192;                 // 8 KiB EEPROM
+    g.save_block = 0x27A;
     g.customs_dir = "customs_oe1";
     g.first_boot = {700, 238, 183, 1100, 7000};
     g.skins_dir = "skins";

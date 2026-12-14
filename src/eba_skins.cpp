@@ -1,6 +1,6 @@
 // Skins: texture packs (ndskit's texpack.cpp) over the notes' pictures. A
 // skin is a folder of PNGs named by the texture they replace
-// (tools/make_texture_pack.py makes one from an osu! skin: the circles, their
+// (eba_skin_import.cpp makes one from an osu! skin: the circles, their
 // numbers, the approach circles, the slider ball, the judgements, the spinner;
 // pictures only, the game's sounds stay). The skins' folder is the game's
 // skins_dir beside the executable, else beside the ROM, else here; its _hd-rings folder
@@ -26,7 +26,7 @@ fs::path root() {
     std::error_code ec;
     for (fs::path p : {fs::path(exe_dir()) / game().skins_dir, fs::path(g_cfg.rom).parent_path() / game().skins_dir})
         if (fs::exists(p, ec)) return p;
-    return fs::current_path() / game().skins_dir;
+    return fs::path(exe_dir()) / game().skins_dir;  // (made by the first import)
 }
 
 }  // namespace
@@ -36,13 +36,21 @@ Skin& skin() {
     return s;
 }
 
+std::string skins_folder() {
+    auto u = root().generic_u8string();
+    return std::string(u.begin(), u.end());
+}
+
 std::vector<std::string> skins_list() {
     std::vector<std::string> v;
     fs::path r = root();
     std::error_code ec;
     if (!r.empty())
         for (const auto& e : fs::directory_iterator(r, ec))
-            if (e.is_directory() && e.path().filename().string()[0] != '_') v.push_back(e.path().filename().string());
+            if (e.is_directory()) {
+                auto u = e.path().filename().u8string();
+                if (!u.empty() && u[0] != u8'_') v.push_back(std::string(u.begin(), u.end()));
+            }
     std::sort(v.begin(), v.end());
     return v;
 }
@@ -56,7 +64,6 @@ bool hd_rings_available(int width) {
 
 void skins_apply() {
     if (g_cfg.port.count("tex-pack")) return;       // ndsrun's own packs win for that run
-    if (!kSkins) return;                            // skins and the HD rings: not in 1.0 (eba.h)
     fs::path r = root();
     std::vector<std::string> packs;
     std::error_code ec;
@@ -73,6 +80,7 @@ void skins_apply() {
 
 void skins_options() {
     const auto& o = g_cfg.port;
+    if (o.count("skin-import")) skin_import_now(o.at("skin-import"));
     if (o.count("skin")) skin().name = o.at("skin");
     if (o.count("hd-rings")) {
         const std::string& w = o.at("hd-rings");

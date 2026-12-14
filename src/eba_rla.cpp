@@ -195,6 +195,10 @@ void rla_init() {
     // Customs are a mode of their own: their runs (and the start save's first boot) never connect
     if (custom_playing() || o.count("custom") || o.count("customs-first-boot") || o.count("customs-make-start-save"))
         return;
+    if (unlock_all_active()) {                   // Unlock All: nothing is earned
+        nds_note("eba rla: Unlock All: Recomp Achievements stay off");
+        return;
+    }
     if (!game().progress.ptr) return;
     g_on = true;
     rl_ach_set_info(launcher_id(), EBA_VERSION);

@@ -33,11 +33,22 @@ through sliders; for spinners, mash, pull the triggers, or turn the left stick
 round. Rumble and DualSense trigger resistance come with it.
 
 F1 shows or hides the options bar: Display (resolution up to 4K, layout,
-frame rate, Vsync, fullscreen), Look (picture filter), Input (Button mode, rumble,
+frame rate, Vsync, fullscreen), Look (picture filter, osu! skins), Input (Button mode, rumble,
 keys), Timing (offset and calibration), Assist (approach speed, hit circle,
 No-Fail), Effects (fire).
 F11 or Alt+Enter: fullscreen. F12: a screenshot, in the game's save folder.
 Esc: quit.
+
+Unlock All
+----------
+Game > Unlock All, then restart the game: every song and difficulty is open, on
+a save of its own (your campaign's save is only read). Achievements stay off
+while it is on; leaderboards still count.
+
+osu! skins
+----------
+Look > Import osu! skin: pick an osu!standard skin's .osk, or skin.ini in its
+unpacked folder. It changes the pictures of the notes in all three games.
 
 Customs
 -------

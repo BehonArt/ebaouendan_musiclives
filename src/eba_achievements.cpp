@@ -290,6 +290,7 @@ std::string ra_status() { return g_status; }
 bool ra_signed_in() { return g_client && rc_client_get_user_info(g_client); }
 
 void ra_init() {
+    if (unlock_all_active()) { g_status = "Off: Unlock All is on (it has a save of its own)"; return; }
     g_spectator = g_cfg.port.count("ra-spectator") > 0;
     if (!g_cfg.window && !g_spectator) return;      // headless: only a test's spectator
     load_login();                                   // (a headless test signs in as the window does)

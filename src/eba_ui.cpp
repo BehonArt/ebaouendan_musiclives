@@ -104,7 +104,7 @@ void look_menu() {
         if (ImGui::MenuItem(f[i].name, nullptr, s.filter == i)) { s.filter = i; change(s); }
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", f[i].tip);
     }
-    if (!kSkins || !*game().skins_dir) return;
+    if (!*game().skins_dir) return;
     Skin& k = skin();
     ImGui::Separator();
     heading("Skin (pictures only: the game's sounds stay)");
@@ -112,7 +112,11 @@ void look_menu() {
     if (ImGui::MenuItem("The game's own", nullptr, k.name.empty())) { k.name.clear(); skins_apply(); settings_save(); }
     for (auto& n : skins)
         if (ImGui::MenuItem(n.c_str(), nullptr, k.name == n)) { k.name = n; skins_apply(); settings_save(); }
-    if (skins.empty()) ImGui::TextDisabled("(no skins in the %s folder)", game().skins_dir);
+    if (ImGui::MenuItem("Import osu! skin...")) skin_import_dialog();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("An osu!standard skin: its .osk, or skin.ini in its unpacked folder. The circles,\n"
+                          "numbers, approach circles, slider ball, judgements and spinner; one import\n"
+                          "serves all three games.");
     if (!hd_rings_available(1)) return;
     ImGui::Separator();
     heading("HD approach circles");
@@ -433,6 +437,17 @@ void draw(int, int) {
             if (ImGui::MenuItem("Customs...")) customs_ui_open();
             if (custom_playing() && ImGui::MenuItem("Back to campaign")) customs_back_to_campaign();
             if (ImGui::MenuItem("RetroAchievements...")) g_ra = true;
+            {   // Unlock All: every song and difficulty on a save of its own; no achievements. Next launch.
+                bool& u = unlock_all_setting();
+                if (ImGui::MenuItem("Unlock All (next launch)", nullptr, u)) { u = !u; settings_save(); }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Everything unlocked, on a save of its own (the real one is not touched).\n"
+                                      "Your campaign's best scores carry over into it; nothing goes back the other way.\n"
+                                      "No achievements while it is on. Scores still count on the leaderboard.\n"
+                                      "Takes effect when the game is started again.%s",
+                                      unlock_all_active() != u ? "\n(Restart to apply.)" : "");
+                if (unlock_all_active()) ImGui::TextDisabled("   Unlock All is on in this run");
+            }
             if (ImGui::MenuItem("Leaderboard in songs", "Tab", leaderboard_shown())) { leaderboard_shown() = !leaderboard_shown(); leaderboard_saved(); }
             if (ImGui::MenuItem("Leaderboard settings...")) leaderboard_settings_open();
             ImGui::Separator();
@@ -463,6 +478,7 @@ void draw(int, int) {
     ra_window();
     leaderboard_draw();
     ra_toasts_draw();
+    skin_import_frame();
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
