@@ -25,7 +25,7 @@
 # in build\dist_test_keep\ if the script stops on an error).
 # Afterwards the build trees are put back in development mode (only the port's
 # own sources rebuild), unless -KeepRelease. -NoBuild packages what is built.
-param([string]$Version = "1.3.4", [string]$LeaderboardUrl = "https://musiclives-leaderboards.neonriffs.workers.dev", [switch]$NoBuild, [switch]$KeepRelease, [string]$HeaderArt = "",
+param([string]$Version = "1.3.5", [string]$LeaderboardUrl = "https://musiclives-leaderboards.neonriffs.workers.dev", [switch]$NoBuild, [switch]$KeepRelease, [string]$HeaderArt = "",
       [string]$Toolkit = "F:\dxvk_remix\Claude\EBAHD Old\rom_hacking\tools", [switch]$SkipStudioBuild)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -64,7 +64,8 @@ foreach ($id in $games.Keys) {
 }
 Copy-Item (Join-Path $root "build\launcher\eba-recomp.exe") $stage
 # Unlock All's start saves (eba_unlock.cpp): the progress block only, no scores, no replays
-Copy-Item (Join-Path $root "unlock") (Join-Path $stage "unlock") -Recurse
+New-Item -ItemType Directory -Force (Join-Path $stage "unlock") | Out-Null
+Copy-Item (Join-Path $root "unlock\*.dat") (Join-Path $stage "unlock")
 if (-not $NoBuild -and -not $KeepRelease) {
     foreach ($id in $games.Keys) { Write-Host "back to development: $id"; Build-Tree $games[$id] "OFF" }
 }

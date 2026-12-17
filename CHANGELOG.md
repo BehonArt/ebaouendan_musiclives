@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.3.5
+
+A leaderboard fix: scores from a second game were being lost. If you have 1.3.x, update: your saves, settings, customs and charts are kept, and your lost scores are sent by themselves.
+
+### Fixed
+- **Scores lost in a second game.** Each game made a leaderboard account of its own, and the server gives a name to the first account that uses it, so the same name in a second game was refused and that game's scores were dropped without a word. The three games now share one account. The first time you open each game after updating, its best scores on your PC are sent again, so the lost ones reach the boards.
+- **Different names in different games become one player.** Your accounts are joined, with your best score on each board kept. The name you set wins over a made-up one (Agent-1a2b); if you set different names, the game you open first after updating decides, and Game > Leaderboard settings changes it.
+- **Scores that can't be sent are kept** (offline, the server down, or your name taken by someone else) and sent the next time they can be. If the server refuses your name, the leaderboard panel and Leaderboard settings now say so.
+
+### Changed
+- **Button mode counts for RetroAchievements** (Casual), as it already did for Recomp Achievements. Customs and the assists (approach speed, hit circle, No-Fail) still pause them.
+
 ## v1.3.4
 
 Unlock All, osu! skins, and the first Linux build. If you have 1.3.x, update: your saves, settings, customs and charts are kept.

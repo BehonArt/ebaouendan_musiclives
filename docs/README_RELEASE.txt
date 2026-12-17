@@ -66,8 +66,8 @@ Its guide is CUSTOMS STUDIO GUIDE.md, in this folder.
 RetroAchievements
 -----------------
 Game > RetroAchievements signs in with your account (casual mode). Achievements
-count when a game is played as made: by touch (the mouse), with no assists.
-Customs, or using Button mode's buttons in a song, pauses them for that song.
+count with the mouse and in Button mode. Customs and the assists (approach
+speed, hit circle, No-Fail) pause them.
 
 Your files
 ----------

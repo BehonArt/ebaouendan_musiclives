@@ -247,8 +247,8 @@ bool scene_is_song();
 bool scene_has_skip();                  // a stage's opening or ending comic: SKIP at the lower right
 
 // ---- RetroAchievements (eba_achievements.cpp) ---------------------------------------------
-// The game's own set, casual only, paused in Customs, button mode, with an assist, autoplay,
-// a replay or a test's options: the game as it was made.
+// The game's own set, casual only, by the stylus or Button mode; paused in Customs, with an assist,
+// autoplay, a replay or a test's options.
 // The sign-in is shared by the three games (%APPDATA%/eba-recomp/RetroAchievements/login.ini).
 struct Achievements { bool on = true; std::string user, token; };   // token: RA's, from a sign-in
 Achievements& achievements();
@@ -286,6 +286,10 @@ rc_client_t* ra_client();                           // for the list (rc_client.h
 void rla_init();                                    // after the settings
 void rla_frame(uint64_t vblank);                    // each frame
 std::vector<std::string> rla_events();              // every event the progress meets now (tests, the log)
+
+// ---- what the three games share --------------------------------------------------------
+std::string shared_dir(const char* id);  // eba_paths.cpp: %APPDATA%\eba-recomp\<id>\ (portable: userdata\<id>\)
+std::string song_title_of(const std::string& game_id, const std::string& stem, int index);   // eba_leaderboard.cpp: a vanilla stage's song
 
 // ---- the options bar (eba_ui.cpp) --------------------------------------------------------
 bool ui_wants_mouse();                  // the mouse is over the bar or a menu: not the stylus

@@ -47,7 +47,7 @@ for f in EBA OE1 OE2 eba-recomp; do
 done
 strip "$out/lib/libSDL3.so.0"
 # Unlock All's start saves (eba_unlock.cpp): the progress block only, no scores, no replays
-cp -r unlock "$out/unlock"
+mkdir -p "$out/unlock" && cp unlock/*.dat "$out/unlock/"
 cp LICENSE "$out/"
 cp docs/LINUX_README.txt "$out/README.txt"
 cp third_party/SDL3_LICENSE.txt "$out/licenses/SDL3.txt"

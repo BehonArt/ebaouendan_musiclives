@@ -3,6 +3,8 @@
 //        -> {"entries":[{"rank","name","score","combo"}], "you":{"rank","score"}}
 //   POST /v1/score {game, chart, diff, mode, name, token, provider, score, combo, version}
 //        -> {"ok":true, "best":N, "rank":N}   (keeps each account's best per board)
+//   POST /v1/link {token, old:[tokens]}  -> {"ok":true, "joined":N}
+//        the accounts of one player's tokens made one (until v1.3.4 each game had its own)
 // A name belongs to the first token that used it; another token gets 409.
 const GAMES = new Set(["EBA", "OE1", "OE2"]);
 const DIFFS = new Set(["e", "n", "h", "x"]);
@@ -124,6 +126,43 @@ export default {
         "SELECT COUNT(*) AS n FROM scores WHERE game = ? AND chart = ? AND diff = ? AND mode = ? AND score > ?")
         .bind(b.game, b.chart, b.diff, b.mode, best.score).first();
       return json({ ok: true, best: best.score, rank: above.n + 1 });
+    }
+    if (url.pathname === "/v1/link" && req.method === "POST") {    // holding the tokens is the proof they are one player's
+      let p;
+      try { p = await req.json(); } catch { return json({ error: "bad json" }, 400); }
+      const ok = (t) => typeof t === "string" && /^[0-9a-f]{32,64}$/.test(t);
+      if (!ok(p.token) || !Array.isArray(p.old) || p.old.length > 8 || !p.old.every(ok)) return json({ error: "bad token" }, 400);
+      const others = [...new Set(p.old)].filter((t) => t !== p.token);
+      let me = await account(env, "local", p.token);
+      for (const t of others) me = me || (await account(env, "local", t));
+      if (!me) return json({ ok: true, joined: 0 });       // none has sent a score yet
+      const now = Date.now();
+      let joined = 0;
+      for (const t of [p.token, ...others]) {
+        const a = await account(env, "local", t);
+        if (a && a.id === me.id) continue;
+        if (!a) {                                          // a token with no account yet: this one's
+          await env.DB.prepare("INSERT OR IGNORE INTO identities (account, provider, subject, linked) VALUES (?, 'local', ?, ?)")
+            .bind(me.id, await sha256(t), now).run();
+          continue;
+        }
+        await env.DB.batch([                               // all of it or none
+          env.DB.prepare(
+            `INSERT INTO scores (account, game, chart, diff, mode, score, combo, version, at, ruleset)
+             SELECT ?, game, chart, diff, mode, score, combo, version, at, ruleset FROM scores WHERE account = ?
+             ON CONFLICT (account, game, chart, diff, mode) DO UPDATE SET
+               score = excluded.score, combo = excluded.combo, version = excluded.version, at = excluded.at, ruleset = excluded.ruleset
+             WHERE excluded.ruleset > scores.ruleset OR (excluded.ruleset = scores.ruleset AND excluded.score > scores.score)`)
+            .bind(me.id, a.id),
+          env.DB.prepare("DELETE FROM scores WHERE account = ?").bind(a.id),
+          env.DB.prepare("UPDATE clears SET account = ? WHERE account = ?").bind(me.id, a.id),
+          env.DB.prepare("UPDATE identities SET account = ? WHERE account = ?").bind(me.id, a.id),
+          env.DB.prepare("UPDATE accounts SET xp = xp + ? WHERE id = ?").bind(a.xp, me.id),
+          env.DB.prepare("DELETE FROM accounts WHERE id = ?").bind(a.id),
+        ]);
+        joined++;
+      }
+      return json({ ok: true, joined });
     }
     if (url.pathname === "/v1/chart" && req.method === "POST") {   // a custom difficulty, registered by its hash
       let p;

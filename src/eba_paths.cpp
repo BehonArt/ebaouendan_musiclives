@@ -109,4 +109,11 @@ bool& unlock_all_setting() { return g_unlock_setting; }
 
 std::string data_dir() { return g_data.empty() ? data_dir_for(game().id) : g_data; }
 
+std::string shared_dir(const char* id) {
+    std::string d = data_dir_for(id);
+    std::error_code ec;
+    fs::create_directories(d, ec);                  // (SDL makes %APPDATA%'s; a portable copy's is made here)
+    return d;
+}
+
 }  // namespace eba

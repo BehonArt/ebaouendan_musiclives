@@ -39,6 +39,9 @@ Then in each game: Game > Leaderboard settings > Server = that URL (or `url=` in
   returns `{"entries":[{"rank","name","score","combo"}], "you":{"rank","score"}}`.
 - `POST /v1/score` with `{game, chart, diff, mode, name, token, provider, score, combo, version}`.
   Each account keeps its best per board.
+- `POST /v1/link` with `{token, old:[tokens]}` joins one player's accounts (each game once made its own
+  token): best scores, clears and XP go to `token`'s. **Written 16 Dec 2026, not deployed yet**; until then
+  the games get a 404 and try again another time.
 
 Boards: `game` is EBA, OE1 or OE2. `chart` is a stage's stem (SS05, OS03, s03), or later
 `c:<hash>` for a custom. `diff` is one of e n h x, and `mode` is touch (red in the game) or
@@ -60,6 +63,12 @@ can attach to the same row later:
    local token to the Discord id).
 
 XP and levels (`accounts.xp`) are for the roguelike mode later.
+
+## Testing on this PC
+
+`node tools/leaderboard_server/local_server.mjs` runs `worker.js` on a database in memory
+(`--without-link`: as it is online today). `python tools/leaderboard_server/test_identity.py` plays
+the games' sending against both. Neither touches the real server.
 
 ## Not yet
 

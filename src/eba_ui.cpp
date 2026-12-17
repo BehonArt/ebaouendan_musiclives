@@ -139,8 +139,7 @@ void input_menu() {
         ImGui::SetTooltip("In a song, a gamepad's face buttons, its d-pad or the keys below hit the notes:\n"
                           "tap on the beat, hold through sliders; for spinners mash, pull the triggers\n"
                           "or turn the left stick round. In a song's intro and the comics they press SKIP.\n"
-                          "Using it in a song pauses RetroAchievements until the next song; playing with\n"
-                          "the mouse counts, even with this left on.");
+                          "Achievements count in it, as they do with the mouse.");
     Rumble& r = rumble();
     ImGui::BeginDisabled(!b.on);
     if (ImGui::MenuItem("Rumble", nullptr, r.on)) { r.on = !r.on; settings_save(); }
@@ -326,8 +325,8 @@ void ra_window() {
     ImGui::TextWrapped("%s", ra_status().c_str());
     if (const char* why = ra_paused_by(); why && ra_signed_in() && a.on)
         ImGui::TextColored(ImVec4(1, 0.75f, 0.3f, 1), "Paused: %s.", why);
-    ImGui::TextDisabled("Casual mode. Achievements count only for the game as made: not in Customs,");
-    ImGui::TextDisabled("a song played with Button mode, with an assist (approach, hit circle, No-Fail), autoplay or a replay.");
+    ImGui::TextDisabled("Casual mode. The mouse and Button mode both count. Achievements pause in Customs,");
+    ImGui::TextDisabled("with an assist (approach, hit circle, No-Fail), autoplay or a replay.");
     ImGui::Separator();
     if (!ra_signed_in()) {
         if (a.user[0] && !g_ra_user[0]) std::snprintf(g_ra_user, sizeof g_ra_user, "%s", a.user.c_str());

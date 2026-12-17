@@ -17,7 +17,11 @@
 // database), its API in its README.
 //
 // The player: a name (yours to set) and a random token made on the first run, which
-// owns that name on the server. The identity is meant to be RecompLauncher's when the
+// owns that name on the server, the same for the three games (Leaderboard/identity.ini).
+// Until v1.3.4 each game made a token of its own, so the server refused a name's second
+// game: those tokens are kept as `old`, the one that owns the name becomes the shared one,
+// and the bests that never got there are sent again. A clear waits in
+// leaderboard_unsent.ini until the server has it. The identity is meant to be RecompLauncher's when the
 // launcher offers one (its SDK has none yet): the server then keys scores by it, with the
 // same boards (tools/leaderboard_server/README.md, "Accounts").
 #include "eba.h"
@@ -31,6 +35,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -62,12 +67,19 @@ struct Board {
 };
 struct Config {
     bool shown = true;
-    std::string url, name, token;
+    std::string url, name, token;       // name, token: shared by the three games
+    std::vector<std::string> old;       // tokens the games made before they shared one
+    bool linked = false;                // the server has joined the old ones' accounts to this one
+    bool synced = false;                // this game's bests from before were looked for on the server
 } cfg;
+struct Unsent { std::string key; long long score = 0; int combo = 0; };   // combo -1: a best from before, sent if the server lacks it
 
 std::mutex g_mu;                        // boards (the network thread fills them)
 std::map<std::string, Board> g_boards;
 std::map<std::string, long long> g_local;   // key -> your best here
+std::vector<Unsent> g_unsent;           // clears the server does not have yet, oldest first
+bool g_sending;                         // a thread is sending them
+std::string g_refused;                  // why the server does not take your scores ("" while it does)
 bool g_loaded_cfg;
 bool g_settings_open;
 uint64_t g_notice_until;                // the "shown / hidden" notice
@@ -100,8 +112,38 @@ void save_cfg() {
     if (p.empty() || !g_cfg.window) return;
     if (FILE* f = std::fopen(p.c_str(), "w")) {
         std::fprintf(f, "# Leaderboards (eba_leaderboard.cpp). The token owns your name on the server: keep it private.\n");
-        std::fprintf(f, "shown=%d\nurl=%s\nname=%s\ntoken=%s\n", cfg.shown ? 1 : 0, cfg.url == EBA_LEADERBOARD_URL ? "" : cfg.url.empty() ? "off" : cfg.url.c_str(), cfg.name.c_str(),
-                     cfg.token.c_str());
+        std::fprintf(f, "# (name and token: a copy of Leaderboard/identity.ini's, for older versions)\n");
+        std::fprintf(f, "shown=%d\nurl=%s\nname=%s\ntoken=%s\nsynced=%d\n", cfg.shown ? 1 : 0, cfg.url == EBA_LEADERBOARD_URL ? "" : cfg.url.empty() ? "off" : cfg.url.c_str(), cfg.name.c_str(),
+                     cfg.token.c_str(), cfg.synced ? 1 : 0);
+        std::fclose(f);
+    }
+}
+
+std::string identity_file() { return shared_dir("Leaderboard") + "identity.ini"; }
+
+void save_identity() {                              // written beside, then put in its place: the token cannot be made again
+    if (!g_cfg.window) return;
+    std::string p = identity_file(), t = p + ".tmp";
+    FILE* f = std::fopen(t.c_str(), "w");
+    if (!f) { nds_note("eba leaderboard: cannot write %s", p.c_str()); return; }
+    std::fprintf(f, "# Who you are on the leaderboards, in all three games. The token owns your name on the server: keep it private.\n");
+    std::fprintf(f, "name=%s\ntoken=%s\nlinked=%d\nold=", cfg.name.c_str(), cfg.token.c_str(), cfg.linked ? 1 : 0);
+    for (auto& o : cfg.old) std::fprintf(f, "%s,", o.c_str());
+    std::fprintf(f, "\n");
+    bool ok = !std::ferror(f);
+    ok = std::fclose(f) == 0 && ok;
+    std::error_code ec;
+    if (ok) std::filesystem::rename(t, p, ec);
+    if (!ok || ec) nds_note("eba leaderboard: cannot save %s", p.c_str());
+}
+
+void save_unsent() {                                // (with g_mu held)
+    std::string p = file("leaderboard_unsent.ini");
+    if (p.empty() || !g_cfg.window) return;
+    std::error_code ec;
+    if (g_unsent.empty()) { std::filesystem::remove(p, ec); return; }
+    if (FILE* f = std::fopen(p.c_str(), "w")) {
+        for (auto& u : g_unsent) std::fprintf(f, "%s %lld %d\n", u.key.c_str(), u.score, u.combo);
         std::fclose(f);
     }
 }
@@ -115,6 +157,39 @@ void save_local() {
     }
 }
 
+bool is_token(const std::string& t) {
+    return t.size() >= 32 && t.size() <= 64 && t.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
+bool made_up(const std::string& name, const std::string& token) {   // the name given with a token, not one chosen
+    return name.empty() || (token.size() >= 4 && name == "Agent-" + token.substr(token.size() - 4));
+}
+
+// The shared identity; the first time, made from what the games had of their own: a name the
+// player chose over one given, this game's over the others', every other token kept in `old`.
+void load_identity(const std::string& my_name, const std::string& my_token) {
+    auto v = read_ini(identity_file());
+    cfg.name = v["name"];
+    cfg.token = v["token"];
+    cfg.linked = v["linked"] == "1";
+    std::string t;
+    for (char c : v["old"] + ",") { if (c != ',') t += c; else { if (is_token(t)) cfg.old.push_back(t); t.clear(); } }
+    std::vector<std::pair<std::string, std::string>> had = {{my_name, my_token}};
+    for (const char* id : {"EBA", "OE1", "OE2"})
+        if (std::string(id) != game().id) { auto o = read_ini(shared_dir(id) + "leaderboard.ini"); had.push_back({o["name"], o["token"]}); }
+    if (!is_token(cfg.token)) {
+        for (int chosen = 1; chosen >= 0 && !is_token(cfg.token); --chosen)
+            for (auto& [n, k] : had)
+                if (is_token(k) && (!chosen || !made_up(n, k))) { cfg.name = n; cfg.token = k; break; }
+    }
+    for (auto& [n, k] : had)                        // (also a token an older version makes later)
+        if (is_token(k) && k != cfg.token && std::find(cfg.old.begin(), cfg.old.end(), k) == cfg.old.end()) {
+            cfg.old.push_back(k);
+            cfg.linked = false;
+        }
+}
+
+void send_unsent();
+
 void load() {
     if (g_loaded_cfg) return;
     g_loaded_cfg = true;
@@ -122,10 +197,10 @@ void load() {
     cfg.shown = !v.count("shown") || v["shown"] != "0";
     // url= empty: the release's server; "off": offline, which stays so across restarts
     cfg.url = v["url"].empty() ? EBA_LEADERBOARD_URL : v["url"] == "off" ? "" : v["url"];
-    cfg.name = v["name"];
-    cfg.token = v["token"];
+    cfg.synced = v["synced"] == "1";
+    load_identity(v["name"], v["token"]);
     while (!cfg.url.empty() && cfg.url.back() == '/') cfg.url.pop_back();
-    if (cfg.token.size() < 32) {                    // made once: it owns the name on the server
+    if (!is_token(cfg.token)) {                     // made once: it owns the name on the server
         std::random_device rd;
         char hex[65];
         for (int i = 0; i < 32; ++i) std::snprintf(hex + 2 * i, 3, "%02x", (unsigned)(rd() & 0xFF));
@@ -136,8 +211,20 @@ void load() {
         std::snprintf(tag, sizeof tag, "Agent-%.4s", cfg.token.c_str() + cfg.token.size() - 4);
         cfg.name = tag;
     }
-    save_cfg();
+    save_identity();
     for (auto& [k, s] : read_ini(file("leaderboard_bests.ini"))) g_local[k] = std::atoll(s.c_str());
+    {
+        std::ifstream f(file("leaderboard_unsent.ini"));
+        Unsent u;
+        while (f >> u.key >> u.score >> u.combo) g_unsent.push_back(u);
+    }
+    if (!cfg.synced && !cfg.url.empty()) {          // once: the bests a refused name or a lost connection kept from the server
+        for (auto& [k, s] : g_local) g_unsent.push_back({k, s, -1});
+        cfg.synced = true;
+        save_unsent();
+    }
+    save_cfg();
+    send_unsent();
 }
 
 // ---- the network (WinHTTP, on threads of their own) ----------------------------------------
@@ -230,13 +317,14 @@ std::string query(const std::string& k) {
 
 void fetch(const std::string& k) {
     if (cfg.url.empty()) return;
+    std::string url;
     {
         std::lock_guard<std::mutex> l(g_mu);
         Board& b = g_boards[k];
         if (b.asked) return;
         b.asked = true;
+        url = cfg.url + "/v1/board?" + query(k) + "&limit=50&token=" + cfg.token;
     }
-    std::string url = cfg.url + "/v1/board?" + query(k) + "&limit=50&token=" + cfg.token;
     std::thread([k, url] {
         int status = 0;
         std::string body = http(url, "", status);
@@ -272,35 +360,135 @@ void fetch(const std::string& k) {
     }).detach();
 }
 
-void submit(const std::string& k, long long score, int combo) {
-    if (cfg.url.empty()) return;
+std::string score_json(const std::string& k, const std::string& name, const std::string& token, long long score, int combo) {
     cJSON* o = cJSON_CreateObject();
     size_t a = k.find('/'), b = k.find('/', a + 1), c = k.find('/', b + 1);
     cJSON_AddStringToObject(o, "game", k.substr(0, a).c_str());
     cJSON_AddStringToObject(o, "chart", k.substr(a + 1, b - a - 1).c_str());
     cJSON_AddStringToObject(o, "diff", k.substr(b + 1, c - b - 1).c_str());
     cJSON_AddStringToObject(o, "mode", k.substr(c + 1).c_str());
-    cJSON_AddStringToObject(o, "name", cfg.name.c_str());
-    cJSON_AddStringToObject(o, "token", cfg.token.c_str());
+    cJSON_AddStringToObject(o, "name", name.c_str());
+    cJSON_AddStringToObject(o, "token", token.c_str());
     cJSON_AddStringToObject(o, "provider", "local");      // later "recomplauncher", with its identity
     cJSON_AddNumberToObject(o, "score", (double)score);
-    cJSON_AddNumberToObject(o, "combo", combo);
+    cJSON_AddNumberToObject(o, "combo", std::max(0, combo));
     cJSON_AddStringToObject(o, "version", EBA_VERSION);
     char* s = cJSON_PrintUnformatted(o);
     std::string post = s ? s : "";
     cJSON_free(s);
     cJSON_Delete(o);
-    std::string url = cfg.url + "/v1/score";
-    std::thread([k, url, post] {
-        int status = 0;
-        http(url, post, status);
-        nds_note("eba leaderboard: %s sent: %d", k.c_str(), status);
-        {
-            std::lock_guard<std::mutex> l(g_mu);
-            g_boards[k].asked = false;              // asked again with the new score in it
+    return post;
+}
+
+// what the server holds for a token on a board (0: nothing); false when it did not answer
+bool held(const Config& c, const std::string& k, const std::string& token, long long& score) {
+    int status = 0;
+    std::string body = http(c.url + "/v1/board?" + query(k) + "&limit=1&token=" + token, "", status);
+    score = 0;
+    cJSON* root = status == 200 ? cJSON_Parse(body.c_str()) : nullptr;
+    if (!root) return false;
+    cJSON* s = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root, "you"), "score");
+    if (cJSON_IsNumber(s)) score = (long long)s->valuedouble;
+    cJSON_Delete(root);
+    return true;
+}
+
+// the old tokens' accounts joined to the shared one's (a server without /v1/link: asked again next time)
+void link_old(const Config& c) {
+    cJSON* o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "token", c.token.c_str());
+    cJSON* l = cJSON_AddArrayToObject(o, "old");
+    for (auto& t : c.old) cJSON_AddItemToArray(l, cJSON_CreateString(t.c_str()));
+    char* s = cJSON_PrintUnformatted(o);
+    std::string post = s ? s : "";
+    cJSON_free(s);
+    cJSON_Delete(o);
+    int status = 0;
+    http(c.url + "/v1/link", post, status);
+    nds_note("eba leaderboard: the games' accounts joined: %d", status);
+    if (status != 200) return;
+    std::lock_guard<std::mutex> l2(g_mu);
+    cfg.linked = true;
+    save_identity();
+}
+
+// one clear to the server: true when it has it, or never will (it is then done with)
+bool send_one(const Config& c, const Unsent& u) {
+    std::vector<std::string> tokens = c.old;
+    tokens.insert(tokens.begin(), c.token);
+    if (u.combo < 0)
+        for (auto& t : tokens) {
+            long long s = 0;
+            if (!held(c, u.key, t, s)) return false;
+            if (s >= u.score) return true;
         }
-        fetch(k);
+    for (auto& t : tokens) {
+        int status = 0;
+        std::string body = http(c.url + "/v1/score", score_json(u.key, c.name, t, u.score, u.combo), status);
+        nds_note("eba leaderboard: %s sent: %d", u.key.c_str(), status);
+        bool taken = status == 409 && body.find("name taken") != std::string::npos;
+        std::lock_guard<std::mutex> l(g_mu);
+        if (taken) { g_refused = "the name " + c.name + " is someone else's: pick another (Game > Leaderboard settings)"; continue; }
+        if (status == 200) {
+            g_refused.clear();
+            if (t != cfg.token && cfg.name == c.name) {   // the token that owns the name: the shared one from now on
+                cfg.old.erase(std::remove(cfg.old.begin(), cfg.old.end(), t), cfg.old.end());
+                cfg.old.push_back(cfg.token);
+                cfg.token = t;
+                save_identity();
+                save_cfg();
+            }
+            return true;
+        }
+        if (body.find("bad name") != std::string::npos) {
+            g_refused = "the server takes names of 2 to 20 letters and digits (Game > Leaderboard settings)";
+            return false;
+        }
+        return status == 400;                       // a score it will never take
+    }
+    return false;
+}
+
+void send_unsent() {
+    std::lock_guard<std::mutex> l(g_mu);
+    if (cfg.url.empty() || g_sending || (g_unsent.empty() && (cfg.linked || cfg.old.empty()))) return;
+    g_sending = true;
+    std::thread([] {
+        bool link = true;
+        for (;;) {
+            Config c;
+            Unsent u;
+            bool any;
+            {
+                std::lock_guard<std::mutex> l(g_mu);
+                c = cfg;
+                any = !g_unsent.empty();
+                if (any) u = g_unsent.front();
+                if (!any && !(link && !c.linked && !c.old.empty())) { g_sending = false; return; }
+            }
+            if (link && !c.linked && !c.old.empty()) { link = false; link_old(c); continue; }
+            bool done = send_one(c, u);
+            {
+                std::lock_guard<std::mutex> l(g_mu);
+                if (!done) { g_sending = false; return; }   // offline or refused: kept for the next clear or start
+                g_unsent.erase(g_unsent.begin());
+                save_unsent();
+                g_boards[u.key].asked = false;      // asked again with the new score in it
+            }
+            fetch(u.key);
+        }
     }).detach();
+}
+
+void submit(const std::string& k, long long score, int combo) {
+    if (cfg.url.empty()) return;
+    {
+        std::lock_guard<std::mutex> l(g_mu);
+        g_unsent.push_back({k, score, combo});
+        if (g_unsent.size() > 500) g_unsent.erase(g_unsent.begin());
+        save_unsent();
+    }
+    send_unsent();
 }
 
 bool button_now() { return tap_mode_used() || (buttons().on && !run.song); }
@@ -310,13 +498,16 @@ struct Row { int rank; std::string name; long long score; bool live, you; };
 
 std::vector<Row> rows(const std::string& k, std::string& note) {
     Board b;
+    std::string refused;
     {
         std::lock_guard<std::mutex> l(g_mu);
+        refused = g_refused;
         auto it = g_boards.find(k);
         if (it != g_boards.end()) b = it->second;
     }
     std::vector<Row> r;
     if (cfg.url.empty()) note = "offline: your own bests";
+    else if (!refused.empty()) note = "your scores are not being taken:\nsee Game > Leaderboard settings";
     else if (!b.loaded) note = b.error.empty() ? "loading..." : b.error;
     for (auto& e : b.top) r.push_back({e.rank, e.name, e.score, false, e.name == cfg.name});
     auto lb = g_local.find(k);
@@ -427,6 +618,15 @@ void settings_window() {
                            "hides the board in a song.");
         if (ImGui::Checkbox("Show the board in songs (Tab)", &cfg.shown)) save_cfg();
         ImGui::InputText("Name", name, sizeof name);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("The same in all three games: 2 to 20 letters, digits, spaces, _ . or -");
+        {
+            std::lock_guard<std::mutex> l(g_mu);
+            if (!g_refused.empty()) {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 0.75f, 0.3f, 1));
+                ImGui::TextWrapped("Your scores are not being taken: %s. They are kept here and sent once they can be.", g_refused.c_str());
+                ImGui::PopStyleColor();
+            }
+        }
         ImGui::InputText("Server", url, sizeof url);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Empty: offline, the board shows your own bests.");
         bool save = ImGui::Button("Save");
@@ -438,12 +638,17 @@ void settings_window() {
             }
         }
         if (save) {
-            cfg.name = name;
-            cfg.url = url;
-            while (!cfg.url.empty() && cfg.url.back() == '/') cfg.url.pop_back();
-            save_cfg();
-            std::lock_guard<std::mutex> l(g_mu);
-            g_boards.clear();
+            {
+                std::lock_guard<std::mutex> l(g_mu);
+                cfg.name = name;
+                cfg.url = url;
+                while (!cfg.url.empty() && cfg.url.back() == '/') cfg.url.pop_back();
+                save_identity();
+                save_cfg();
+                g_refused.clear();
+                g_boards.clear();
+            }
+            send_unsent();
         }
     }
     ImGui::End();
@@ -453,6 +658,12 @@ void settings_window() {
 
 // The vanilla songs' titles (the boards' header), by the story's stage index; a stem when not known.
 std::string song_title(int stage) {
+    const auto& st = game().stages;
+    if (stage < 0 || stage >= (int)st.size()) return "?";
+    return song_title_of(game().id, st[stage], stage);
+}
+
+std::string song_title_of(const std::string& id, const std::string& stem, int stage) {
     static const std::map<std::string, const char*> kEBA = {
         {"SS01", "Walkie Talkie Man"}, {"SS02", "Makes No Difference"}, {"SS03", "September"},
         {"SS04", "I Was Born to Love You"}, {"SS05", "Rock This Town"}, {"SS06", "Sk8er Boi"},
@@ -469,16 +680,13 @@ std::string song_title(int stage) {
     static const char* kOE1[] = {"Loop & Loop", "Koi no Dance Site", "Guts Da Ze!!", "Melody", "Linda Linda",
         "Kokoro Odoru", "Atsuki Kodo no Hate", "Thrill", "Taisetsu na Mono", "Neraiuchi", "One Night Carnival",
         "Over the Distance", "Taiyo ga Moeteiru", "Shanghai Honey", "Ready Steady Go"};   // s01-s15 (STORY_MODE_SONGS_OE1.md)
-    const auto& st = game().stages;
-    if (stage < 0 || stage >= (int)st.size()) return "?";
-    std::string id = game().id;
     const std::map<std::string, const char*>* t = id == "EBA" ? &kEBA : id == "OE2" ? &kOE2 : nullptr;
     if (t) {
-        auto it = t->find(st[stage]);
+        auto it = t->find(stem);
         if (it != t->end()) return it->second;
     }
-    if (id == "OE1" && stage < 15) return kOE1[stage];
-    return st[stage];
+    if (id == "OE1" && stage >= 0 && stage < 15) return kOE1[stage];
+    return stem;
 }
 
 bool leaderboard_key(int scancode) {
@@ -511,6 +719,8 @@ void leaderboard_frame(uint64_t) {
         run.stage = s ? (int)(rd(s + g.stage) & 0xFF) : -1;
         run.diff = s ? (int)rd(s) & 3 : 0;
         if (run.stage < 0 || run.stage >= (int)g.stages.size()) { run.counts = false; run.why = "no stage"; }
+        nds_note("eba leaderboard: a song starts: stage %d, difficulty %d, %s%s%s", run.stage, run.diff,
+                 run.counts ? "counts" : "does not count (", run.counts ? "" : run.why, run.counts ? "" : ")");
     }
     if (song) {
         const Assists& as = assists();

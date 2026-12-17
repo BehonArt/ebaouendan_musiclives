@@ -423,11 +423,10 @@ loads, with its list and progress, and unlocks pop up at the lower right.
   months public, its compliance list); this one is not.
 - **The game as made.** Achievements are paused (not checked; when the
   pause ends they start over from their own start conditions, `rc_client_reset`)
-  in Customs, in a song played with Button mode (from the first press until the next
-  song; it may stay switched on), with the approach or hit circle assist or
-  No-Fail, the game's autoplay, a replay played back, or a test's `--port`
+  in Customs, with the approach or hit circle assist or No-Fail, the game's autoplay, a replay played back, or a test's `--port`
   options. A pop-up says so. The timing offset, the sound's latency, the
   picture's options, skins, effects and rumble change nothing the game judges.
+  Button mode counts, as the stylus does.
 - User agent: `eba-recomp/0.1.0 (Windows NT 10.0) eba/0.1.0` plus rcheevos's.
 - `--port ra-log` logs rc_client; `--port ra-spectator` checks achievements and
   sends nothing (tests; a headless run then signs in with the saved token).
